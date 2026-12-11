@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robot Stop-Line Lab — 4th-Grade PI Control Lesson</title>
+  <style>
+    :root {
+      --vx-fg: var(--foreground, #f1f5f9);
+      --vx-muted-fg: var(--muted-foreground, #94a3b8);
+      --vx-card: var(--card, #182032);
+      --vx-secondary: var(--secondary, #232d42);
+      --vx-border: var(--border, rgba(148, 163, 184, 0.24));
+      --vx-primary: var(--primary, #38bdf8);
+      --vx-primary-fg: var(--primary-foreground, #06131f);
+      --vx-helper: var(--chart-4, #a855f7);
+      --vx-success: var(--success, #22c55e);
+      --vx-warning: var(--warning, #f59e0b);
+      --vx-destructive: var(--destructive, #ef4444);
+      --vx-info: var(--info, #06b6d4);
+      --vx-code: var(--code-background, #0f172a);
+      --vx-radius: var(--radius, 12px);
+      --vx-sans: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      --vx-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--vx-sans);
+      color: var(--vx-fg);
+      line-height: 1.45;
+    }
+
+    .app {
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .standalone-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--vx-radius);
+      background: var(--vx-card);
+      border: 1px solid var(--vx-border);
+      font-size: 13px;
+    }
+
+    .standalone-bar a {
+      color: var(--vx-primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .standalone-bar a:hover {
+      text-decoration: underline;
+    }
+
+    .tab-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--vx-border);
+      background: var(--vx-card);
+      color: var(--vx-muted-fg);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: var(--vx-radius);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--vx-fg);
+      border-color: var(--vx-primary);
+    }
+
+    .tab-btn.active {
+      background: var(--vx-primary);
+      color: var(--vx-primary-fg);
+      border-color: var(--vx-primary);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .box {
+      background: var(--vx-card);
+      border: 1px solid var(--vx-border);
+      border-radius: var(--vx-radius);
+      padding: 16px;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn, .action-btn {
+      appearance: none;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 7px 11px;
+      cursor: pointer;
+      border: 1px solid var(--vx-border);
+      background: var(--vx-secondary);
+      color: var(--vx-fg);
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .pill-btn:hover, .action-btn:hover {
+      border-color: var(--vx-primary);
+    }
+
+    .pill-btn:active, .action-btn:active {
+      transform: translateY(1px);
+    }
+
+    .pill-btn.active {
+      background: var(--vx-primary);
+      color: var(--vx-primary-fg);
+      border-color: var(--vx-primary);
+    }
+
+    .action-btn.primary {
+      background: var(--vx-primary);
+      color: var(--vx-primary-fg);
+      border-color: var(--vx-primary);
+    }
+
+    .action-btn.drag-btn {
+      border-color: var(--vx-warning);
+      color: var(--vx-warning);
+    }
+
+    .action-btn.drag-btn.holding {
+      background: var(--vx-warning);
+      color: #111827;
+      border-color: var(--vx-warning);
+    }
+
+    .action-btn.toggle-on {
+      border-color: var(--vx-info);
+      color: var(--vx-info);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--vx-mono);
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+      color: var(--vx-fg);
+    }
+
+    .status-badge.ok { color: var(--vx-success); border-color: var(--vx-success); }
+    .status-badge.warn { color: var(--vx-warning); border-color: var(--vx-warning); }
+    .status-badge.bad { color: var(--vx-destructive); border-color: var(--vx-destructive); }
+    .status-badge.info { color: var(--vx-info); border-color: var(--vx-info); }
+
+    .mode-desc {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--vx-muted-fg);
+    }
+
+    .mode-desc strong {
+      color: var(--vx-fg);
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      position: relative;
+    }
+
+    canvas.track-canvas {
+      display: block;
+      width: 100%;
+      height: 210px;
+      border-radius: 8px;
+    }
+
+    canvas.chart-canvas {
+      display: block;
+      width: 100%;
+      height: 170px;
+      border-radius: 8px;
+    }
+
+    canvas.real-canvas {
+      display: block;
+      width: 100%;
+      height: 250px;
+      border-radius: 8px;
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat-cell {
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--vx-muted-fg);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-val {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--vx-mono);
+      margin-top: 2px;
+      color: var(--vx-fg);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      color: var(--vx-fg);
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--vx-muted-fg);
+      margin-bottom: 6px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .brain-meter-wrap {
+      margin-bottom: 12px;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .meter-p {
+      height: 100%;
+      background: var(--vx-primary);
+      transition: width 0.06s linear;
+    }
+
+    .meter-i {
+      height: 100%;
+      background: var(--vx-helper);
+      transition: width 0.06s linear;
+    }
+
+    .friction-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      background: var(--vx-destructive);
+      z-index: 2;
+    }
+
+    .meter-readout {
+      margin-top: 5px;
+      font-size: 11.5px;
+      font-family: var(--vx-mono);
+      color: var(--vx-muted-fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meter-readout strong {
+      color: var(--vx-fg);
+    }
+
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 118px minmax(0, 1fr) 48px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .slider-row label {
+      font-weight: 600;
+      color: var(--vx-fg);
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--vx-primary);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .slider-num {
+      font-family: var(--vx-mono);
+      font-size: 12px;
+      text-align: right;
+      color: var(--vx-muted-fg);
+    }
+
+    /* Tab 2: Real Data */
+    .cards-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .info-card {
+      background: var(--vx-card);
+      border: 1px solid var(--vx-border);
+      border-radius: var(--vx-radius);
+      padding: 16px;
+    }
+
+    .info-card h3 {
+      margin: 0 0 6px 0;
+      font-size: 14px;
+      color: var(--vx-fg);
+    }
+
+    .info-card p, .info-card ul {
+      margin: 0;
+      font-size: 13px;
+      color: var(--vx-muted-fg);
+    }
+
+    .info-card ul {
+      padding-left: 18px;
+    }
+
+    .code-chip {
+      font-family: var(--vx-mono);
+      font-size: 11.5px;
+      background: var(--vx-code);
+      border: 1px solid var(--vx-border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--vx-primary);
+    }
+
+    /* Tab 3: Lesson Plan */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .lesson-step {
+      background: var(--vx-card);
+      border: 1px solid var(--vx-border);
+      border-radius: var(--vx-radius);
+      padding: 16px;
+    }
+
+    .lesson-step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .time-tag {
+      font-size: 11.5px;
+      font-family: var(--vx-mono);
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+      color: var(--vx-primary);
+    }
+
+    .whatif-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .whatif-card {
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .whatif-ans {
+      display: none;
+      padding-top: 6px;
+      border-top: 1px dashed var(--vx-border);
+      color: var(--vx-success);
+      font-weight: 500;
+    }
+
+    .whatif-ans.open {
+      display: block;
+    }
+
+    /* Tab 4: Quiz */
+    .quiz-card {
+      background: var(--vx-card);
+      border: 1px solid var(--vx-border);
+      border-radius: var(--vx-radius);
+      padding: 16px;
+    }
+
+    .quiz-q {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+    }
+
+    .quiz-opts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .quiz-opt {
+      appearance: none;
+      text-align: left;
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--vx-border);
+      background: var(--vx-secondary);
+      color: var(--vx-fg);
+      cursor: pointer;
+    }
+
+    .quiz-opt:hover {
+      border-color: var(--vx-primary);
+    }
+
+    .quiz-opt.correct {
+      border-color: var(--vx-success);
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--vx-fg);
+    }
+
+    .quiz-opt.wrong {
+      border-color: var(--vx-destructive);
+      background: rgba(239, 68, 68, 0.16);
+      color: var(--vx-fg);
+    }
+
+    .quiz-fb {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--vx-muted-fg);
+      display: none;
+    }
+
+    .quiz-fb.open {
+      display: block;
+    }
+
+    .mission-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 640px) {
+      .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col, .cards-2x2, .calc-grid, .whatif-grid, .quiz-opts {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .slider-row {
+        grid-template-columns: 100px minmax(0, 1fr) 44px;
+      }
+    }
+
+    @media print {
+      .tab-nav, .standalone-bar, .no-print {
+        display: none !important;
+      }
+      #panel-lesson {
+        display: flex !important;
+      }
+      .whatif-ans {
+        display: block !important;
+      }
+      .box, .lesson-step {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="standaloneBar" class="standalone-bar">
+      <div>
+        <strong>VEX IQ (2nd Gen) — 4th-Grade PI Control Lab</strong>
+        &nbsp;·&nbsp;
+        <a href="https://github.com/bentito/vexcode" target="_blank" rel="noopener">github.com/bentito/vexcode</a>
+      </div>
+      <div class="btn-group">
+        <button type="button" class="pill-btn" id="themeToggleBtn">Toggle Light/Dark</button>
+      </div>
+    </div>
+
+    <div class="tab-nav" role="tablist" aria-label="Lesson sections">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="lab">1. Robot Stop-Line Lab</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="real">2. Real Robot Data</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lesson">3. Lesson Plan (50m)</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="quiz">4. 4th-Grade Quiz</button>
+    </div>
+
+    <!-- TAB 1: INTERACTIVE SIMULATOR -->
+    <section id="panel-lab" class="tab-panel active" role="tabpanel">
+      <div class="box">
+        <div class="row-between">
+          <div class="btn-group" id="modeBtns" aria-label="Controller modes">
+            <button type="button" class="pill-btn" data-mode="onoff">On / Off</button>
+            <button type="button" class="pill-btn" data-mode="p">P Only (Gap Push)</button>
+            <button type="button" class="pill-btn active" data-mode="pi">Smooth PI (Gap + Memory)</button>
+            <button type="button" class="pill-btn" data-mode="toomuchi">Too Much I</button>
+          </div>
+          <span id="stateBadge" class="status-badge info">READY</span>
+        </div>
+
+        <div class="row-between" style="margin-top: 10px;">
+          <div class="btn-group">
+            <button type="button" class="action-btn primary" id="runBtn">Pause</button>
+            <button type="button" class="action-btn" id="resetBtn">Reset (60 cm)</button>
+            <button type="button" class="action-btn" id="slowMoBtn">Slow-Mo: Off</button>
+            <button type="button" class="action-btn drag-btn" id="dragBtn">Hold: Sticky Finger Drag</button>
+          </div>
+        </div>
+
+        <div id="modeDesc" class="mode-desc"></div>
+      </div>
+
+      <div class="box">
+        <div class="canvas-wrap">
+          <canvas id="trackCanvas" class="track-canvas"></canvas>
+        </div>
+        <div class="stats-strip">
+          <div class="stat-cell">
+            <div class="stat-label">Distance (Actual)</div>
+            <div class="stat-val" id="statDist">60.0 cm</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Goal Stop Line</div>
+            <div class="stat-val">12.0 cm</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Gap (Actual − Goal)</div>
+            <div class="stat-val" id="statGap">+48.0 cm</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Target / Actual RPM</div>
+            <div class="stat-val" id="statRpm">0 / 0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="box">
+          <div class="row-between" style="margin-bottom: 4px;">
+            <h2 class="section-title" style="margin:0;">Target vs Actual Wheel Speed</h2>
+            <div class="legend-row" style="margin:0;">
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-primary);"></span>Target RPM</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-success);"></span>Actual RPM</span>
+            </div>
+          </div>
+          <canvas id="chartCanvas" class="chart-canvas"></canvas>
+        </div>
+
+        <div class="box">
+          <div class="row-between" style="margin-bottom:6px;">
+            <h2 class="section-title" style="margin:0;">Inside the Robot's Brain</h2>
+            <div class="legend-row" style="margin:0;">
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-primary);"></span>P</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-helper);"></span>I</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-destructive);"></span>Friction</span>
+            </div>
+          </div>
+          <div class="brain-meter-wrap">
+            <div class="meter-track" title="Blue = P push, Purple = I memory helper, Red line = Sticky Friction needed to roll">
+              <div id="meterP" class="meter-p" style="width:0%"></div>
+              <div id="meterI" class="meter-i" style="width:0%"></div>
+              <div id="frictionLine" class="friction-line" style="left:18%"></div>
+            </div>
+            <div id="meterReadout" class="meter-readout"></div>
+          </div>
+
+          <div class="btn-group" id="presetBtns" aria-label="Robot floor presets">
+            <button type="button" class="pill-btn active" data-preset="normal">Normal (34cm)</button>
+            <button type="button" class="pill-btn" data-preset="heavy">Heavy (54cm)</button>
+            <button type="button" class="pill-btn" data-preset="slippery">Slippery (52cm)</button>
+            <button type="button" class="pill-btn" data-preset="light">Light (23cm)</button>
+          </div>
+
+          <div class="slider-list">
+            <div class="slider-row">
+              <label for="kpSlider">P — Gap Push</label>
+              <input id="kpSlider" type="range" min="0.1" max="2.5" step="0.05" value="0.65" />
+              <span id="kpVal" class="slider-num">0.65</span>
+            </div>
+            <div class="slider-row">
+              <label for="kiSlider">I — Memory Helper</label>
+              <input id="kiSlider" type="range" min="0" max="4.0" step="0.1" value="1.2" />
+              <span id="kiVal" class="slider-num">1.2</span>
+            </div>
+            <div class="slider-row">
+              <label for="fricSlider">Sticky Friction</label>
+              <input id="fricSlider" type="range" min="6" max="35" step="1" value="18" />
+              <span id="fricVal" class="slider-num">18%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REAL ROBOT DATA -->
+    <section id="panel-real" class="tab-panel" role="tabpanel">
+      <div class="box">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <div>
+            <h2 class="section-title" style="margin:0;">Real VEX IQ (2nd Gen) Brain Telemetry</h2>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Captured straight from Port 1 Smart Motor + Port 8 Distance Sensor on USB (<span class="code-chip">src/approach.py</span>)</div>
+          </div>
+          <div class="btn-group" id="realToggleBtns">
+            <button type="button" class="pill-btn active" data-real="before">Before: P-Only Sweep</button>
+            <button type="button" class="pill-btn" data-real="after">After: Closed-Loop PI</button>
+          </div>
+        </div>
+        <canvas id="realDataCanvas" class="real-canvas"></canvas>
+        <div id="realCaption" style="margin-top:8px;font-size:13px;color:var(--vx-muted-fg);"></div>
+      </div>
+
+      <div class="cards-2x2">
+        <div class="info-card">
+          <h3>Mystery 1: Stalled at 165 mm!</h3>
+          <p>In the first hand sweep, the Brain asked for <span class="code-chip">20 RPM</span> at <span class="code-chip">165 mm</span>, yet the wheel read <span class="code-chip">0 RPM</span>. Why? Internal motor gears need ~<span class="code-chip">18%</span> power just to unstick!</p>
+        </div>
+        <div class="info-card">
+          <h3>Mystery 2: Closed-Loop PI Creep</h3>
+          <p>Adding the <strong>I (Memory Helper)</strong> kept even a gentle <span class="code-chip">12 RPM</span> creep rolling cleanly (<span class="code-chip">15.6–18.9 RPM</span>), and <span class="code-chip">0 RPM</span> braked to a halt in just <span class="code-chip">4.5°</span>.</p>
+        </div>
+        <div class="info-card">
+          <h3>Mystery 3: VEXos Torque Quirk</h3>
+          <p>Calling <span class="code-chip">spin()</span> alone left the motor at <span class="code-chip">0 RPM</span> on VEXos 1.0.6.0. Telemetry proved we must pair <span class="code-chip">set_max_torque(100, PERCENT)</span> + <span class="code-chip">set_velocity</span> + <span class="code-chip">spin</span>.</p>
+        </div>
+        <div class="info-card">
+          <h3>Bench Wiring Diagram</h3>
+          <svg viewBox="0 0 340 82" style="width:100%;height:78px;display:block;margin-top:4px;" aria-label="Port 1 Motor and Port 8 Distance Sensor wiring">
+            <rect x="115" y="10" width="110" height="58" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5"/>
+            <text x="170" y="34" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">VEX IQ2 Brain</text>
+            <text x="170" y="50" text-anchor="middle" fill="#38bdf8" font-size="10">Slot 3: approach.py</text>
+            <path d="M115 39 L68 39" stroke="#22c55e" stroke-width="2.5"/>
+            <rect x="6" y="17" width="62" height="44" rx="7" fill="none" stroke="#22c55e" stroke-width="1.5"/>
+            <text x="37" y="36" text-anchor="middle" fill="#22c55e" font-size="10" font-weight="700">Port 1</text>
+            <text x="37" y="50" text-anchor="middle" fill="currentColor" font-size="9.5">Motor+Wheel</text>
+            <path d="M225 39 L272 39" stroke="#f59e0b" stroke-width="2.5"/>
+            <rect x="272" y="17" width="62" height="44" rx="7" fill="none" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="303" y="36" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="700">Port 8</text>
+            <text x="303" y="50" text-anchor="middle" fill="currentColor" font-size="9.5">Distance</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TEACHER LESSON PLAN -->
+    <section id="panel-lesson" class="tab-panel" role="tabpanel">
+      <div class="box">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title" style="margin:0;">Interactive "Be the Brain" Gap Calculator</h2>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Drag where the robot is right now to see what the 4th-grade robot brain computes.</div>
+          </div>
+          <button type="button" class="action-btn no-print" onclick="window.print()">Print Lesson + Exit Ticket</button>
+        </div>
+        <div class="slider-row" style="margin-top:10px;grid-template-columns:130px minmax(0,1fr) 64px;">
+          <label for="calcActual">Actual Distance</label>
+          <input id="calcActual" type="range" min="6" max="50" step="1" value="24" />
+          <span id="calcActualVal" class="slider-num">24 cm</span>
+        </div>
+        <div class="calc-grid">
+          <div class="stat-cell">
+            <div class="stat-label">Gap (Actual − 12 cm Goal)</div>
+            <div class="stat-val" id="calcGap">+12 cm away</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">P Push (Gap × 2%)</div>
+            <div class="stat-val" id="calcP">24% power</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Brain Decision</div>
+            <div class="stat-val" id="calcMsg" style="font-size:12.5px;font-family:var(--vx-sans);">Rolls smoothly!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cards-2x2">
+        <div class="lesson-step">
+          <div class="lesson-step-head"><strong>1. Hook: Hallway Stop Line</strong><span class="time-tag">5 min</span></div>
+          <p style="margin:0;font-size:13px;color:var(--vx-muted-fg);">Walk fast toward a piece of tape without crossing it. Ask: <em>"When do you start slowing down on carpet vs slippery socks vs carrying a heavy backpack?"</em> Connect straight to distance, mass, and friction.</p>
+        </div>
+        <div class="lesson-step">
+          <div class="lesson-step-head"><strong>2. Unplugged: Be the Robot</strong><span class="time-tag">10 min</span></div>
+          <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--vx-muted-fg);">
+            <li><strong>On/Off:</strong> Full speed until toe touches tape -> steps past!</li>
+            <li><strong>P-Only:</strong> Big steps far away, tiny steps close -> sticky floor stops short!</li>
+            <li><strong>Smooth PI:</strong> Partner "Memory Helper" taps shoulder each stuck second to boost step!</li>
+          </ul>
+        </div>
+        <div class="lesson-step">
+          <div class="lesson-step-head"><strong>3. Live VEX IQ Robot Demo</strong><span class="time-tag">15 min</span></div>
+          <p style="margin:0;font-size:13px;color:var(--vx-muted-fg);">Run <span class="code-chip">./vex run src/approach.py --slot 3</span>. Slide a book toward the <strong>Port 8 Distance Sensor</strong> and gently pinch the <strong>Port 1 wheel</strong>—students see the wheel stay stubbornly spinning to keep up!</p>
+        </div>
+        <div class="lesson-step">
+          <div class="lesson-step-head"><strong>4. Exit Ticket (Write or Share)</strong><span class="time-tag">5 min</span></div>
+          <ol style="margin:0;padding-left:18px;font-size:12.5px;color:var(--vx-muted-fg);">
+            <li>How does a robot find its <strong>Gap</strong>? (Actual − Stop Line)</li>
+            <li>Why can <strong>P Only</strong> get stuck right before the line?</li>
+            <li>What job does the <strong>I Memory Helper</strong> do?</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2 class="section-title">5. Class "What If?" Predictions (Click to Reveal, 10 min)</h2>
+        <div class="whatif-grid">
+          <div class="whatif-card">
+            <div><strong>Question A:</strong> What happens if a Heavy robot on a slippery gym floor uses <em>On / Off</em> mode?</div>
+            <button type="button" class="pill-btn whatif-btn no-print">Reveal Answer</button>
+            <div class="whatif-ans">It slams brakes at 12 cm, slides across the line, and bumps the wall! Heavy or slippery robots must slow down early.</div>
+          </div>
+          <div class="whatif-card">
+            <div><strong>Question B:</strong> Why did our real VEX wheel stop at 16.5 cm when P asked for slow speed?</div>
+            <button type="button" class="pill-btn whatif-btn no-print">Reveal Answer</button>
+            <div class="whatif-ans">Small Gap gave a small P push—smaller than the motor's 18% "sticky friction" threshold!</div>
+          </div>
+          <div class="whatif-card">
+            <div><strong>Question C:</strong> What if we let the Memory Helper (<strong>I</strong>) count super fast and never turn off?</div>
+            <button type="button" class="pill-btn whatif-btn no-print">Reveal Answer</button>
+            <div class="whatif-ans">Leftover I keeps pushing after reaching 12 cm, causing overshoot and robot wiggles!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: QUIZ & MISSIONS -->
+    <section id="panel-quiz" class="tab-panel" role="tabpanel">
+      <div class="box">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title" style="margin:0;">4th-Grade Check-Up & Lab Missions</h2>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Test your PI robot brain, then complete all 3 simulator challenges!</div>
+          </div>
+          <span id="quizScoreBadge" class="status-badge info">Score: 0 / 5</span>
+        </div>
+      </div>
+
+      <div id="quizList" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+      <div class="box">
+        <h2 class="section-title">3 Simulator Missions (Try in Tab 1!)</h2>
+        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 1 (Crash Test):</strong> Switch to <em>On / Off</em> + <em>Slippery</em> preset. Watch the robot skid past the green 12 cm line!</span></label>
+        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 2 (Sticky Finger Battle):</strong> Compare <em>P Only</em> vs <em>Smooth PI</em> while holding <strong>Sticky Finger Drag</strong>. Watch the purple <strong>I</strong> bar cross the red friction line!</span></label>
+        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 3 (Tame the Wiggles):</strong> Pick <em>Too Much I</em>, see it overshoot, then pull the <strong>I — Memory Helper</strong> slider down to <span class="code-chip">1.2</span> until it stops cleanly!</span></label>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const isT3Hosted = Boolean(rootStyle.getPropertyValue("--background").trim());
+      let standaloneDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+      function applyStandalonePalette() {
+        if (isT3Hosted) return;
+        const bar = document.getElementById("standaloneBar");
+        if (bar) bar.style.display = "flex";
+        const s = document.documentElement.style;
+        const b = document.body.style;
+        b.maxWidth = "960px";
+        b.margin = "0 auto";
+        b.padding = "20px 16px 32px";
+        if (standaloneDark) {
+          b.backgroundColor = "#0b1120";
+          s.setProperty("--vx-fg", "#f1f5f9");
+          s.setProperty("--vx-muted-fg", "#94a3b8");
+          s.setProperty("--vx-card", "#161f33");
+          s.setProperty("--vx-secondary", "#212c44");
+          s.setProperty("--vx-border", "rgba(148, 163, 184, 0.25)");
+          s.setProperty("--vx-primary", "#38bdf8");
+          s.setProperty("--vx-primary-fg", "#06131f");
+          s.setProperty("--vx-helper", "#a855f7");
+          s.setProperty("--vx-success", "#22c55e");
+          s.setProperty("--vx-warning", "#f59e0b");
+          s.setProperty("--vx-destructive", "#ef4444");
+          s.setProperty("--vx-code", "#0f172a");
+        } else {
+          b.backgroundColor = "#f8fafc";
+          s.setProperty("--vx-fg", "#0f172a");
+          s.setProperty("--vx-muted-fg", "#475569");
+          s.setProperty("--vx-card", "#ffffff");
+          s.setProperty("--vx-secondary", "#f1f5f9");
+          s.setProperty("--vx-border", "rgba(15, 23, 42, 0.14)");
+          s.setProperty("--vx-primary", "#0284c7");
+          s.setProperty("--vx-primary-fg", "#ffffff");
+          s.setProperty("--vx-helper", "#7c3aed");
+          s.setProperty("--vx-success", "#16a34a");
+          s.setProperty("--vx-warning", "#d97706");
+          s.setProperty("--vx-destructive", "#dc2626");
+          s.setProperty("--vx-code", "#e2e8f0");
+        }
+      }
+
+      applyStandalonePalette();
+      const themeBtn = document.getElementById("themeToggleBtn");
+      if (themeBtn) {
+        themeBtn.addEventListener("click", () => {
+          standaloneDark = !standaloneDark;
+          applyStandalonePalette();
+          drawTrack();
+          drawChart();
+          drawRealChart();
+        });
+      }
+
+      function cssVar(name, fallback) {
+        const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return v || fallback;
+      }
+
+      /* ---------------- TAB SWITCHING ---------------- */
+      const tabBtns = document.querySelectorAll(".tab-btn");
+      const tabPanels = document.querySelectorAll(".tab-panel");
+      tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.tab;
+          tabBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          tabPanels.forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
+          if (id === "real") drawRealChart();
+          if (id === "lab") {
+            drawTrack();
+            drawChart();
+          }
+        });
+      });
+
+      /* ---------------- SIMULATOR STATE ---------------- */
+      const STOP_CM = 12.0;
+      const START_CM = 60.0;
+      const MAX_RPM = 105.0;
+      const CM_PER_S_PER_RPM = 0.333; // ~35 cm/s at 105 RPM
+
+      const PRESETS = {
+        normal:   { name: "Normal",   mass: 1.5, slowCm: 34.3, coastGain: 0.962, fric: 18 },
+        heavy:    { name: "Heavy",    mass: 3.0, slowCm: 53.8, coastGain: 0.985, fric: 20 },
+        slippery: { name: "Slippery", mass: 1.5, slowCm: 52.3, coastGain: 0.988, fric: 14 },
+        light:    { name: "Light",    mass: 0.8, slowCm: 22.6, coastGain: 0.920, fric: 15 },
+      };
+
+      const MODES = {
+        onoff: {
+          kp: 1.2, ki: 0.0, antiWindup: true,
+          desc: "<strong>On / Off:</strong> Full speed until hitting 12 cm, then cuts motor! Real mass makes the robot coast right over the line."
+        },
+        p: {
+          kp: 0.45, ki: 0.0, antiWindup: true,
+          desc: "<strong>P Only (Gap Push):</strong> Slows down nicely as Gap shrinks—but when P gets weaker than Sticky Friction, the wheel stalls short!"
+        },
+        pi: {
+          kp: 0.65, ki: 1.2, antiWindup: true,
+          desc: "<strong>Smooth PI (Gap + Memory):</strong> When friction slows the wheel, <strong>I</strong> builds up gently until it rolls right onto the 12 cm goal!"
+        },
+        toomuchi: {
+          kp: 0.95, ki: 3.6, antiWindup: false,
+          desc: "<strong>Too Much I:</strong> The Memory Helper grows huge and keeps shoving after crossing 12 cm—making the robot overshoot and wiggle!"
+        }
+      };
+
+      const sim = {
+        mode: "pi",
+        preset: "normal",
+        running: true,
+        slowMo: false,
+        dragging: false,
+        distCm: START_CM,
+        velCmS: 0,
+        actualRpm: 0,
+        targetRpm: 0,
+        wheelDeg: 0,
+        pPct: 0,
+        iPct: 0,
+        kp: 0.65,
+        ki: 1.2,
+        baseFric: 18,
+        t: 0,
+        settledTimer: 0,
+        history: [],
+        bubble: "Rolling!"
+      };
+
+      function resetSim() {
+        sim.distCm = START_CM;
+        sim.velCmS = 0;
+        sim.actualRpm = 0;
+        sim.targetRpm = 0;
+        sim.pPct = 0;
+        sim.iPct = 0;
+        sim.t = 0;
+        sim.settledTimer = 0;
+        sim.history = [];
+        sim.running = true;
+        sim.bubble = "Cruising!";
+        document.getElementById("runBtn").textContent = "Pause";
+        updateReadouts();
+        drawTrack();
+        drawChart();
+      }
+
+      const kpSlider = document.getElementById("kpSlider");
+      const kiSlider = document.getElementById("kiSlider");
+      const fricSlider = document.getElementById("fricSlider");
+
+      function syncSliders() {
+        kpSlider.value = sim.kp;
+        kiSlider.value = sim.ki;
+        fricSlider.value = sim.baseFric;
+        document.getElementById("kpVal").textContent = sim.kp.toFixed(2);
+        document.getElementById("kiVal").textContent = sim.ki.toFixed(1);
+        document.getElementById("fricVal").textContent = Math.round(sim.baseFric) + "%";
+      }
+
+      function selectMode(m) {
+        sim.mode = m;
+        const cfg = MODES[m];
+        sim.kp = cfg.kp;
+        sim.ki = cfg.ki;
+        document.getElementById("modeDesc").innerHTML = cfg.desc;
+        document.querySelectorAll("#modeBtns .pill-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.mode === m);
+        });
+        syncSliders();
+        resetSim();
+      }
+
+      document.querySelectorAll("#modeBtns .pill-btn").forEach((b) => {
+        b.addEventListener("click", () => selectMode(b.dataset.mode));
+      });
+
+      document.querySelectorAll("#presetBtns .pill-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          sim.preset = b.dataset.preset;
+          sim.baseFric = PRESETS[sim.preset].fric;
+          document.querySelectorAll("#presetBtns .pill-btn").forEach((x) => {
+            x.classList.toggle("active", x === b);
+          });
+          syncSliders();
+          resetSim();
+        });
+      });
+
+      kpSlider.addEventListener("input", () => {
+        sim.kp = parseFloat(kpSlider.value);
+        document.getElementById("kpVal").textContent = sim.kp.toFixed(2);
+      });
+      kiSlider.addEventListener("input", () => {
+        sim.ki = parseFloat(kiSlider.value);
+        document.getElementById("kiVal").textContent = sim.ki.toFixed(1);
+      });
+      fricSlider.addEventListener("input", () => {
+        sim.baseFric = parseFloat(fricSlider.value);
+        document.getElementById("fricVal").textContent = Math.round(sim.baseFric) + "%";
+      });
+
+      document.getElementById("runBtn").addEventListener("click", () => {
+        if (!sim.running && sim.distCm <= 0.4) {
+          resetSim();
+          return;
+        }
+        sim.running = !sim.running;
+        document.getElementById("runBtn").textContent = sim.running ? "Pause" : "Run";
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", resetSim);
+
+      const slowMoBtn = document.getElementById("slowMoBtn");
+      slowMoBtn.addEventListener("click", () => {
+        sim.slowMo = !sim.slowMo;
+        slowMoBtn.textContent = sim.slowMo ? "Slow-Mo: On" : "Slow-Mo: Off";
+        slowMoBtn.classList.toggle("toggle-on", sim.slowMo);
+      });
+
+      const dragBtn = document.getElementById("dragBtn");
+      function setDrag(state) {
+        sim.dragging = state;
+        dragBtn.classList.toggle("holding", state);
+        dragBtn.textContent = state ? "Dragging Wheel! (+28%)" : "Hold: Sticky Finger Drag";
+      }
+      dragBtn.addEventListener("mousedown", () => setDrag(true));
+      dragBtn.addEventListener("mouseup", () => setDrag(false));
+      dragBtn.addEventListener("mouseleave", () => setDrag(false));
+      dragBtn.addEventListener("touchstart", (e) => { e.preventDefault(); setDrag(true); }, { passive: false });
+      dragBtn.addEventListener("touchend", () => setDrag(false));
+      dragBtn.addEventListener("touchcancel", () => setDrag(false));
+
+      /* ---------------- PHYSICS STEP ---------------- */
+      function stepSim(rawDt) {
+        if (!sim.running) return;
+        const dt = Math.min(rawDt, 0.04) * (sim.slowMo ? 0.38 : 1.0);
+        sim.t += dt;
+
+        const pr = PRESETS[sim.preset];
+        const effFric = Math.min(82, sim.baseFric + (sim.dragging ? 28 : 0));
+        const gapCm = sim.distCm - STOP_CM;
+
+        let targetRpm = 0;
+        let drivePct = 0;
+
+        if (sim.mode === "onoff") {
+          targetRpm = gapCm > 0 ? MAX_RPM : 0;
+          drivePct = gapCm > 0 ? 92 : 0;
+          sim.pPct = drivePct;
+          sim.iPct = 0;
+        } else {
+          // Smooth target curve inside slowCm -> STOP_CM
+          if (sim.distCm > pr.slowCm) {
+            targetRpm = MAX_RPM;
+          } else {
+            const frac = gapCm / Math.max(1, pr.slowCm - STOP_CM);
+            if (gapCm > 0.35) {
+              targetRpm = Math.max(7.5, Math.min(MAX_RPM, frac * MAX_RPM));
+            } else if (sim.mode === "toomuchi" && gapCm < -0.5) {
+              targetRpm = Math.max(-55, gapCm * 8);
+            } else {
+              targetRpm = 0;
+            }
+          }
+
+          // At close range (or while stuck), P pushes proportionally to speed error + small position gap
+          const velErrRpm = targetRpm - sim.actualRpm;
+          const posBoost = gapCm > 0.35 ? Math.min(18, gapCm * 0.9 * sim.kp) : (sim.mode === "toomuchi" ? gapCm * 2.2 : 0);
+          sim.pPct = sim.kp * velErrRpm * 0.55 + posBoost;
+
+          // Integral (Memory Helper)
+          const useAntiWindup = MODES[sim.mode].antiWindup;
+          if (sim.ki > 0) {
+            const iRate = (velErrRpm * 0.35 + (gapCm > 0.35 ? Math.min(14, gapCm * 1.1) : gapCm * 1.6)) * sim.ki * dt;
+            if (useAntiWindup) {
+              // Conditional anti-windup: stop winding past max or keep steady when stopped inside band
+              if (Math.abs(gapCm) <= 0.4 && Math.abs(sim.actualRpm) < 1.5) {
+                sim.iPct *= 0.85;
+              } else if ((sim.pPct + sim.iPct < 95 || iRate < 0) && (sim.pPct + sim.iPct > -60 || iRate > 0)) {
+                sim.iPct = Math.max(-25, Math.min(68, sim.iPct + iRate));
+              }
+            } else {
+              // Uncapped windup creates classic overshoot / wiggle!
+              sim.iPct = Math.max(-85, Math.min(95, sim.iPct + iRate * 1.5));
+            }
+          } else {
+            sim.iPct = 0;
+          }
+
+          if (Math.abs(gapCm) <= 0.35 && useAntiWindup && sim.mode !== "toomuchi") {
+            sim.pPct = 0;
+            drivePct = 0;
+          } else {
+            drivePct = Math.max(-95, Math.min(95, sim.pPct + sim.iPct));
+          }
+        }
+
+        sim.targetRpm = targetRpm;
+
+        // Apply motor torque vs sticky friction threshold + mass inertia
+        let netEffort = 0;
+        if (Math.abs(drivePct) > effFric) {
+          netEffort = drivePct - Math.sign(drivePct) * effFric;
+        } else if (Math.abs(sim.actualRpm) > 4) {
+          // Kinetic sliding friction drags wheel down faster on heavy/sticky setups
+          netEffort = -Math.sign(sim.actualRpm) * (effFric * 0.42);
+        } else {
+          // Stiction holds stationary wheel
+          netEffort = 0;
+          if (sim.mode === "onoff" && gapCm <= 0) {
+            // Coast with real mass/slippery momentum!
+            sim.actualRpm *= Math.pow(pr.coastGain, dt * 60);
+          } else {
+            sim.actualRpm *= 0.65;
+            if (Math.abs(sim.actualRpm) < 0.8) sim.actualRpm = 0;
+          }
+        }
+
+        if (sim.mode === "onoff" && gapCm <= 0) {
+          sim.actualRpm *= Math.pow(pr.coastGain, dt * 60);
+          if (Math.abs(sim.actualRpm) < 0.8) sim.actualRpm = 0;
+        } else {
+          const desiredMotorRpm = (netEffort / (100 - effFric)) * MAX_RPM * 1.25;
+          const accelFactor = 1 - Math.exp(-(dt * 5.2) / pr.mass);
+          sim.actualRpm += (desiredMotorRpm - sim.actualRpm) * accelFactor;
+          if (Math.abs(drivePct) <= effFric && Math.abs(sim.actualRpm) < 1.2) {
+            sim.actualRpm = 0;
+          }
+        }
+
+        sim.velCmS = sim.actualRpm * CM_PER_S_PER_RPM;
+        sim.distCm -= sim.velCmS * dt;
+        sim.wheelDeg = (sim.wheelDeg + sim.actualRpm * 6 * dt) % 360;
+
+        if (sim.distCm <= 0.3) {
+          sim.distCm = 0.3;
+          sim.actualRpm = 0;
+          sim.velCmS = 0;
+          sim.running = false;
+          sim.bubble = "Bonk! Hit wall!";
+          document.getElementById("runBtn").textContent = "Run Again";
+        } else if (sim.distCm > 59.5 && sim.actualRpm < 0) {
+          sim.distCm = 59.5;
+          sim.actualRpm = 0;
+        }
+
+        // Speech bubble & state badge
+        updateStatusAndBubble(gapCm, effFric);
+
+        sim.history.push({ t: sim.t, target: sim.targetRpm, actual: sim.actualRpm });
+        if (sim.history.length > 260) sim.history.shift();
+
+        updateReadouts(effFric);
+      }
+
+      function updateStatusAndBubble(gapCm, effFric) {
+        const badge = document.getElementById("stateBadge");
+        badge.className = "status-badge";
+
+        if (sim.distCm <= 0.4) {
+          badge.classList.add("bad");
+          badge.textContent = "CRASH!";
+          sim.bubble = "Bonk! Too fast!";
+        } else if (sim.dragging && Math.abs(sim.actualRpm) < 3 && gapCm > 1.2) {
+          badge.classList.add("warn");
+          badge.textContent = sim.ki > 0 ? "I BUILDING..." : "STALLED!";
+          sim.bubble = sim.ki > 0 ? "Sticky drag! Helper pushing..." : "Stuck! No Memory Helper!";
+        } else if (Math.abs(gapCm) <= 0.6 && Math.abs(sim.actualRpm) < 2) {
+          badge.classList.add("ok");
+          badge.textContent = "ON GOAL!";
+          sim.bubble = "Stopped right on 12 cm!";
+        } else if (gapCm > 1.5 && Math.abs(sim.actualRpm) < 1 && sim.pPct + sim.iPct <= effFric) {
+          badge.classList.add("warn");
+          badge.textContent = "STUCK SHORT!";
+          sim.bubble = "P push too weak for friction!";
+        } else if (gapCm < -1.0) {
+          badge.classList.add("bad");
+          badge.textContent = "OVERSHOOT!";
+          sim.bubble = sim.mode === "toomuchi" ? "Whoa! Too much I wiggle!" : "Slid past the stop line!";
+        } else if (sim.distCm <= PRESETS[sim.preset].slowCm) {
+          badge.classList.add("info");
+          badge.textContent = "SLOWING";
+          sim.bubble = "Closing gap gently...";
+        } else {
+          badge.classList.add("info");
+          badge.textContent = "CRUISE";
+          sim.bubble = "Full speed ahead!";
+        }
+      }
+
+      function updateReadouts(effFric) {
+        if (effFric === undefined) {
+          effFric = Math.min(82, sim.baseFric + (sim.dragging ? 28 : 0));
+        }
+        const gap = sim.distCm - STOP_CM;
+        document.getElementById("statDist").textContent = sim.distCm.toFixed(1) + " cm";
+        document.getElementById("statGap").textContent = (gap >= 0 ? "+" : "") + gap.toFixed(1) + " cm";
+        document.getElementById("statRpm").textContent = Math.round(sim.targetRpm) + " / " + Math.round(sim.actualRpm);
+
+        const pAbs = Math.max(0, Math.min(100, Math.abs(sim.pPct)));
+        const iAbs = Math.max(0, Math.min(100 - pAbs, Math.abs(sim.iPct)));
+        document.getElementById("meterP").style.width = pAbs.toFixed(1) + "%";
+        document.getElementById("meterI").style.width = iAbs.toFixed(1) + "%";
+        document.getElementById("frictionLine").style.left = Math.min(98, effFric).toFixed(1) + "%";
+
+        const total = Math.round(sim.pPct + sim.iPct);
+        const signP = Math.round(sim.pPct);
+        const signI = Math.round(sim.iPct);
+        const beating = Math.abs(total) > effFric ? "Rolling!" : (gap <= 0.5 && Math.abs(sim.actualRpm) < 1 ? "Stopped" : "Stuck!");
+        document.getElementById("meterReadout").innerHTML =
+          `P(${signP}%) + I(${signI}%) = <strong>${total}%</strong> vs <strong>${Math.round(effFric)}%</strong> fric · ${beating}`;
+      }
+
+      /* ---------------- CANVAS DRAWING ---------------- */
+      function prepCanvas(canvas, cssH) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(280, Math.floor(canvas.clientWidth || 680));
+        const h = cssH;
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        return { ctx, w, h };
+      }
+
+      function drawTrack() {
+        const canvas = document.getElementById("trackCanvas");
+        if (!canvas) return;
+        const { ctx, w, h } = prepCanvas(canvas, 210);
+
+        const fg = cssVar("--vx-fg", "#f1f5f9");
+        const muted = cssVar("--vx-muted-fg", "#94a3b8");
+        const sec = cssVar("--vx-secondary", "#212c44");
+        const primary = cssVar("--vx-primary", "#38bdf8");
+        const success = cssVar("--vx-success", "#22c55e");
+        const warn = cssVar("--vx-warning", "#f59e0b");
+        const bad = cssVar("--vx-destructive", "#ef4444");
+        const helper = cssVar("--vx-helper", "#a855f7");
+
+        const leftPad = 76;
+        const wallWidth = 26;
+        const rightEdge = w - wallWidth - 12;
+        const trackLenPx = rightEdge - leftPad;
+        const floorY = 152;
+
+        function cmToX(cm) {
+          // 60 cm at leftPad -> 0 cm at rightEdge
+          const frac = Math.max(0, Math.min(62, cm)) / 60;
+          return rightEdge - frac * trackLenPx;
+        }
+
+        // Background strip
+        ctx.fillStyle = sec;
+        ctx.fillRect(0, 0, w, h);
+
+        // Safe zone highlight around 12 cm (10-14 cm)
+        const x14 = cmToX(14);
+        const x10 = cmToX(10);
+        const x12 = cmToX(STOP_CM);
+        ctx.fillStyle = "rgba(34, 197, 94, 0.16)";
+        ctx.fillRect(x14, 24, x10 - x14, floorY - 24);
+
+        // Goal line at 12 cm
+        ctx.strokeStyle = success;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x12, 26);
+        ctx.lineTo(x12, floorY);
+        ctx.stroke();
+
+        ctx.fillStyle = success;
+        ctx.font = "700 11px " + cssVar("--vx-sans", "sans-serif");
+        ctx.textAlign = "center";
+        ctx.fillText("GOAL 12 cm", x12, 18);
+
+        // Slow @ marker from active preset
+        const slowCm = PRESETS[sim.preset].slowCm;
+        const xSlow = cmToX(slowCm);
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = warn;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(xSlow, 28);
+        ctx.lineTo(xSlow, floorY);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = warn;
+        ctx.textAlign = "center";
+        ctx.fillText(`Slow @ ${slowCm.toFixed(0)} cm`, xSlow, 18);
+
+        // Floor line & ruler ticks
+        ctx.strokeStyle = muted;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(leftPad - 8, floorY);
+        ctx.lineTo(rightEdge + wallWidth, floorY);
+        ctx.stroke();
+
+        ctx.font = "600 11px " + cssVar("--vx-mono", "monospace");
+        ctx.fillStyle = muted;
+        ctx.textAlign = "center";
+        [60, 50, 40, 30, 20, 12, 0].forEach((cm) => {
+          const tx = cmToX(cm);
+          ctx.beginPath();
+          ctx.moveTo(tx, floorY);
+          ctx.lineTo(tx, floorY + 6);
+          ctx.strokeStyle = cm === 12 ? success : muted;
+          ctx.stroke();
+          ctx.fillStyle = cm === 12 ? success : muted;
+          const label = (w < 460 && cm !== 12) ? String(cm) : (cm + " cm");
+          ctx.fillText(label, tx, floorY + 20);
+        });
+
+        // Brick wall at 0 cm
+        ctx.fillStyle = "#b91c1c";
+        ctx.fillRect(rightEdge, 42, wallWidth, floorY - 42);
+        ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.lineWidth = 1;
+        for (let yy = 56; yy < floorY; yy += 14) {
+          ctx.beginPath();
+          ctx.moveTo(rightEdge, yy);
+          ctx.lineTo(rightEdge + wallWidth, yy);
+          ctx.stroke();
+        }
+        ctx.fillStyle = fg;
+        ctx.font = "700 10px " + cssVar("--vx-sans", "sans-serif");
+        ctx.fillText("WALL", rightEdge + wallWidth / 2, 36);
+
+        // Robot position (front sensor sits at cmToX(sim.distCm))
+        const frontX = cmToX(sim.distCm);
+        const bodyW = 60;
+        const bodyH = 38;
+        const bodyX = frontX - bodyW;
+        const bodyY = floorY - bodyH - 12;
+
+        // Distance laser beam
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = sim.distCm <= 14 ? success : primary;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(frontX, bodyY + 18);
+        ctx.lineTo(rightEdge, bodyY + 18);
+        ctx.stroke();
+        ctx.restore();
+
+        // Beam distance label when space permits
+        if (rightEdge - frontX > 44) {
+          ctx.fillStyle = primary;
+          ctx.font = "700 11px " + cssVar("--vx-mono", "monospace");
+          ctx.textAlign = "center";
+          ctx.fillText(sim.distCm.toFixed(1) + " cm", (frontX + rightEdge) / 2, bodyY + 12);
+        }
+
+        // Robot chassis
+        ctx.fillStyle = "#334155";
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bodyX, bodyY, bodyW, bodyH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Sensor eye on front (Port 8)
+        ctx.fillStyle = warn;
+        ctx.fillRect(frontX - 5, bodyY + 12, 8, 12);
+
+        // Omni-wheel (Port 1)
+        const wheelCx = bodyX + 22;
+        const wheelCy = floorY - 14;
+        const wheelR = 14;
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = sim.dragging ? warn : fg;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(wheelCx, wheelCy, wheelR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Spinning spokes
+        const rad = (sim.wheelDeg * Math.PI) / 180;
+        ctx.strokeStyle = sim.dragging ? warn : primary;
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) {
+          const a = rad + (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(wheelCx + Math.cos(a) * wheelR * 0.85, wheelCy + Math.sin(a) * wheelR * 0.85);
+          ctx.lineTo(wheelCx - Math.cos(a) * wheelR * 0.85, wheelCy - Math.sin(a) * wheelR * 0.85);
+          ctx.stroke();
+        }
+
+        // Sticky finger drag graphic
+        if (sim.dragging) {
+          ctx.fillStyle = warn;
+          ctx.beginPath();
+          ctx.arc(wheelCx, wheelCy - wheelR - 14, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = warn;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(wheelCx, wheelCy - wheelR - 8);
+          ctx.lineTo(wheelCx, wheelCy - wheelR + 1);
+          ctx.stroke();
+        }
+
+        // Speech bubble above robot
+        ctx.font = "600 11.5px " + cssVar("--vx-sans", "sans-serif");
+        const bw = Math.min(220, ctx.measureText(sim.bubble).width + 18);
+        const bx = Math.max(8, Math.min(w - bw - 8, frontX - bw + 12));
+        const by = 42;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = sim.iPct > 4 ? helper : primary;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, 24, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.fillText(sim.bubble, bx + bw / 2, by + 16);
+      }
+
+      function drawChart() {
+        const canvas = document.getElementById("chartCanvas");
+        if (!canvas) return;
+        const { ctx, w, h } = prepCanvas(canvas, 170);
+
+        const sec = cssVar("--vx-secondary", "#212c44");
+        const muted = cssVar("--vx-muted-fg", "#94a3b8");
+        const primary = cssVar("--vx-primary", "#38bdf8");
+        const success = cssVar("--vx-success", "#22c55e");
+
+        ctx.fillStyle = sec;
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 34, padR = 10, padT = 12, padB = 20;
+        const pw = w - padL - padR;
+        const ph = h - padT - padB;
+
+        function rpmToY(rpm) {
+          // -20 to 120 RPM
+          const clamped = Math.max(-20, Math.min(120, rpm));
+          return padT + ph * (1 - (clamped + 20) / 140);
+        }
+
+        // Horizontal grid lines
+        ctx.font = "600 10px " + cssVar("--vx-mono", "monospace");
+        ctx.textAlign = "right";
+        [100, 50, 0].forEach((r) => {
+          const y = rpmToY(r);
+          ctx.strokeStyle = r === 0 ? muted : "rgba(148,163,184,0.18)";
+          ctx.lineWidth = r === 0 ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          ctx.fillStyle = muted;
+          ctx.fillText(r, padL - 5, y + 3);
+        });
+
+        const pts = sim.history;
+        if (pts.length < 2) return;
+
+        // Target RPM dashed
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = padL + (i / (Math.max(1, pts.length - 1))) * pw;
+          const y = rpmToY(p.target);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // Actual RPM solid
+        ctx.strokeStyle = success;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = padL + (i / (Math.max(1, pts.length - 1))) * pw;
+          const y = rpmToY(p.actual);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = muted;
+        ctx.textAlign = "right";
+        ctx.fillText("RPM over time ->", w - padR, h - 5);
+      }
+
+      /* ---------------- TAB 2: REAL ROBOT DATA ---------------- */
+      const REAL_BEFORE = [
+        [315, 86, 87], [300, 79, 74], [283, 72, 45], [261, 62, 40],
+        [234, 50, 23], [200, 35, 12], [165, 20, 0], [128, 4, 0], [118, 0, 0]
+      ];
+      const REAL_AFTER = [
+        { cmd: 105, samples: [36.4, 84.6, 117.0, 116.6, 111.4] },
+        { cmd: 75,  samples: [89.1, 71.7, 75.9, 68.0, 79.7] },
+        { cmd: 50,  samples: [44.0, 46.4, 62.7, 41.7, 42.0] },
+        { cmd: 25,  samples: [24.9, 28.9, 22.5, 24.8, 23.5] },
+        { cmd: 12,  samples: [16.1, 18.9, 15.6, 15.9, 15.7] },
+        { cmd: 0,   samples: [0.0, 0.0, 0.0, 0.0, 0.0] }
+      ];
+      let realDataset = "before";
+
+      document.querySelectorAll("#realToggleBtns .pill-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          realDataset = b.dataset.real;
+          document.querySelectorAll("#realToggleBtns .pill-btn").forEach((x) => {
+            x.classList.toggle("active", x === b);
+          });
+          drawRealChart();
+        });
+      });
+
+      function drawRealChart() {
+        const canvas = document.getElementById("realDataCanvas");
+        if (!canvas) return;
+        const { ctx, w, h } = prepCanvas(canvas, 250);
+
+        const sec = cssVar("--vx-secondary", "#212c44");
+        const fg = cssVar("--vx-fg", "#f1f5f9");
+        const muted = cssVar("--vx-muted-fg", "#94a3b8");
+        const primary = cssVar("--vx-primary", "#38bdf8");
+        const success = cssVar("--vx-success", "#22c55e");
+        const bad = cssVar("--vx-destructive", "#ef4444");
+
+        ctx.fillStyle = sec;
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 42, padR = 18, padT = 22, padB = 34;
+        const pw = w - padL - padR;
+        const ph = h - padT - padB;
+
+        function yRpm(v) {
+          return padT + ph * (1 - Math.max(0, Math.min(125, v)) / 125);
+        }
+
+        ctx.font = "600 10.5px " + cssVar("--vx-mono", "monospace");
+        [120, 90, 60, 30, 0].forEach((r) => {
+          const y = yRpm(r);
+          ctx.strokeStyle = "rgba(148,163,184,0.2)";
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          ctx.fillStyle = muted;
+          ctx.textAlign = "right";
+          ctx.fillText(r + "", padL - 6, y + 4);
+        });
+
+        const cap = document.getElementById("realCaption");
+        if (realDataset === "before") {
+          // X axis: 320 mm down to 110 mm
+          function xMm(mm) {
+            return padL + ((320 - mm) / (320 - 110)) * pw;
+          }
+          // Target line
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = primary;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          REAL_BEFORE.forEach((d, i) => {
+            const x = xMm(d[0]), y = yRpm(d[1]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+
+          // Actual line
+          ctx.strokeStyle = bad;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          REAL_BEFORE.forEach((d, i) => {
+            const x = xMm(d[0]), y = yRpm(d[2]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+
+          // Dots & stall callout at 165 mm
+          REAL_BEFORE.forEach((d) => {
+            const x = xMm(d[0]);
+            ctx.fillStyle = bad;
+            ctx.beginPath();
+            ctx.arc(x, yRpm(d[2]), 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = muted;
+            ctx.textAlign = "center";
+            ctx.fillText(d[0], x, h - 10);
+          });
+          const xs = xMm(165);
+          ctx.fillStyle = bad;
+          ctx.font = "700 11px " + cssVar("--vx-sans", "sans-serif");
+          ctx.textAlign = "center";
+          ctx.fillText("Stalled at 165 mm! (Target 20, Actual 0)", xs, yRpm(32));
+
+          cap.innerHTML = "<strong style='color:var(--vx-destructive)'>Before (P-Only):</strong> Dashed blue = commanded speed. Solid red = actual wheel speed. Friction stalled the wheel dead at <strong>165 mm</strong>!";
+        } else {
+          // Step test flat array across X
+          const flatCmd = [];
+          const flatAct = [];
+          REAL_AFTER.forEach((g) => {
+            g.samples.forEach((s) => {
+              flatCmd.push(g.cmd);
+              flatAct.push(s);
+            });
+          });
+          const n = flatCmd.length;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = primary;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          flatCmd.forEach((v, i) => {
+            const x = padL + (i / (n - 1)) * pw;
+            const y = yRpm(v);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.strokeStyle = success;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          flatAct.forEach((v, i) => {
+            const x = padL + (i / (n - 1)) * pw;
+            const y = yRpm(v);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+
+          ctx.fillStyle = fg;
+          ctx.textAlign = "center";
+          REAL_AFTER.forEach((g, idx) => {
+            const midI = idx * 5 + 2;
+            const x = padL + (midI / (n - 1)) * pw;
+            ctx.fillText(g.cmd + " rpm", x, h - 10);
+          });
+
+          cap.innerHTML = "<strong style='color:var(--vx-success)'>After (Closed-Loop PI):</strong> Actual green speed tracks every step down to <strong>12 RPM</strong> smoothly, and brakes cleanly to <strong>0 RPM</strong>!";
+        }
+      }
+
+      /* ---------------- TAB 3: GAP CALCULATOR & WHAT-IF ---------------- */
+      const calcActual = document.getElementById("calcActual");
+      function updateCalc() {
+        const a = parseInt(calcActual.value, 10);
+        const gap = a - 12;
+        document.getElementById("calcActualVal").textContent = a + " cm";
+        document.getElementById("calcGap").textContent = (gap >= 0 ? "+" : "") + gap + " cm";
+        const p = Math.max(0, gap * 2);
+        document.getElementById("calcP").textContent = p + "% power";
+        let msg = "Stopped on goal!";
+        if (gap > 22) msg = "Far away → Cruise fast!";
+        else if (gap > 8) msg = "Getting close → Slow down!";
+        else if (gap > 0) msg = "Tiny P push → I helps beat friction!";
+        else if (gap < 0) msg = "Past stop line! Back up!";
+        document.getElementById("calcMsg").textContent = msg;
+      }
+      calcActual.addEventListener("input", updateCalc);
+      updateCalc();
+
+      document.querySelectorAll(".whatif-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ans = btn.parentElement.querySelector(".whatif-ans");
+          const open = ans.classList.toggle("open");
+          btn.textContent = open ? "Hide Answer" : "Reveal Answer";
+        });
+      });
+
+      /* ---------------- TAB 4: QUIZ ---------------- */
+      const QUESTIONS = [
+        {
+          q: "1. If our Stop Line Goal is 12 cm and the robot measures 30 cm away, what is the Gap?",
+          opts: ["18 cm", "42 cm", "12 cm", "0 cm"],
+          ans: 0,
+          fb: "Yes! 30 cm − 12 cm = 18 cm left to travel before the stop line."
+        },
+        {
+          q: "2. What happens when 'P Only' gets very close to the line on a sticky floor?",
+          opts: ["It shoots past at max speed", "It stalls short because P gets too weak", "It turns backwards forever", "The sensor turns off"],
+          ans: 1,
+          fb: "Bingo! Small gap gives a tiny P push that can't beat sticky friction."
+        },
+        {
+          q: "3. What is the job of 'I' (the Memory Helper)?",
+          opts: ["Measure distance with laser light", "Remember how long we stayed stuck and boost push", "Make the battery charge faster", "Make the wheels heavier"],
+          ans: 1,
+          fb: "Right! I remembers past gaps and builds up extra push until friction gives way."
+        },
+        {
+          q: "4. Why do Heavy or Slippery robots need an earlier 'Slow @' start line?",
+          opts: ["Heavy momentum or low grip takes longer to stop", "Heavy robots have smaller wheels", "Slippery floors block the sensor", "They run out of memory"],
+          ans: 0,
+          fb: "Spot on! Just like running on ice or carrying a heavy backpack."
+        },
+        {
+          q: "5. What happens if 'I' grows WAY too big without limits ('Too Much I')?",
+          opts: ["It stops 20 cm too early", "It overshoots and wiggles past the line", "It refuses to move at all", "Friction drops to zero"],
+          ans: 1,
+          fb: "You got it! Extra stored I keeps shoving after reaching 12 cm, causing robot wiggles."
+        }
+      ];
+
+      const quizList = document.getElementById("quizList");
+      const solved = new Array(QUESTIONS.length).fill(false);
+
+      QUESTIONS.forEach((item, qi) => {
+        const card = document.createElement("div");
+        card.className = "quiz-card";
+        card.innerHTML = `<p class="quiz-q">${item.q}</p><div class="quiz-opts"></div><div class="quiz-fb"></div>`;
+        const optsDiv = card.querySelector(".quiz-opts");
+        const fbDiv = card.querySelector(".quiz-fb");
+
+        item.opts.forEach((optText, oi) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "quiz-opt";
+          btn.textContent = optText;
+          btn.addEventListener("click", () => {
+            optsDiv.querySelectorAll(".quiz-opt").forEach((b) => {
+              b.classList.remove("correct", "wrong");
+            });
+            const ok = oi === item.ans;
+            btn.classList.add(ok ? "correct" : "wrong");
+            fbDiv.classList.add("open");
+            fbDiv.textContent = ok ? item.fb : "Not quite — try another answer! Hint: watch Tab 1 in action.";
+            if (ok) solved[qi] = true;
+            const totalRight = solved.filter(Boolean).length;
+            const badge = document.getElementById("quizScoreBadge");
+            badge.textContent = `Score: ${totalRight} / ${QUESTIONS.length}`;
+            badge.className = "status-badge " + (totalRight === QUESTIONS.length ? "ok" : "info");
+          });
+          optsDiv.appendChild(btn);
+        });
+        quizList.appendChild(card);
+      });
+
+      /* ---------------- MAIN ANIMATION LOOP ---------------- */
+      selectMode("pi");
+      let lastTs = performance.now();
+      function frame(ts) {
+        const dt = (ts - lastTs) / 1000;
+        lastTs = ts;
+        if (document.getElementById("panel-lab").classList.contains("active")) {
+          stepSim(dt);
+          drawTrack();
+          drawChart();
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      window.addEventListener("resize", () => {
+        drawTrack();
+        drawChart();
+        drawRealChart();
+      });
+    })();
+  </script>
+</body>
+</html>

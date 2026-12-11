@@ -1,0 +1,8 @@
+{
+  "extraPaths": [
+    ".vex/sdk/IQ2_1_0_0_21/vexiq2/stubs"
+  ],
+  "include": [
+    "src"
+  ]
+}

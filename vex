@@ -1,0 +1,738 @@
+#!/usr/bin/env python3
+"""CLI helper for developing and running Python on a VEX IQ (2nd gen) Brain on macOS."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+import tty
+import urllib.request
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parent
+VEXCOM = ROOT / ".vex" / "tools" / "vexcom" / "vexcom"
+PYTHON_VM = ROOT / ".vex" / "sdk" / "IQ2_1_0_0_21" / "vexiq2" / "vm" / "python_vm.bin"
+DEFAULT_SCRIPT = ROOT / "src" / "approach.py"
+VEXCOM_URL = "https://content.vexrobotics.com/vexos/public/vscode/vexcom/vexcom_1_0_2_2.zip"
+SDK_URL = "https://content.vexrobotics.com/vexos/public/IQ2/vscode/sdk/python/IQ2_1_0_0_21.zip"
+DEFAULT_TEL_LOG = ROOT / "logs" / "telemetry_latest.csv"
+DEFAULT_TEL_HEADER = [
+    "t_ms", "preset", "state", "det", "raw_mm", "filt_mm", "rawsz",
+    "close_hold", "slow_mm", "stop_mm", "v_prop", "v_kin", "cmd_rpm",
+    "mot_cmd_rpm", "act_rpm", "act_pct", "pos_deg", "cur_a", "loop_ms", "batt_v",
+]
+
+VEX_VID = 10376  # 0x2888
+IQ2_PID = 512    # 0x0200
+
+IQ2_DEVICE_TYPES = {
+    2: "Smart Motor",
+    3: "Touch LED",
+    4: "Color Sensor",
+    5: "Bumper Switch",
+    6: "Gyro Sensor",
+    7: "Sonar / Distance (Gen 1)",
+    8: "Radio",
+    11: "Vision Sensor",
+    16: "Optical Sensor",
+    19: "Distance Sensor (Gen 2)",
+    -127: "Generic",
+}
+
+
+class VexError(RuntimeError):
+    """Actionable error surfaced cleanly to the CLI user."""
+
+
+@dataclass(frozen=True)
+class BrainPorts:
+    comm_port: str
+    user_port: str
+
+
+def find_brain_ports() -> BrainPorts:
+    """Discover the VEX IQ (2nd gen) Communications and User serial ports via ioreg."""
+    try:
+        out = subprocess.check_output(
+            ["ioreg", "-p", "IOService", "-l", "-w", "0"],
+            text=True,
+            errors="replace",
+        )
+    except OSError as exc:
+        raise VexError(f"Failed to query macOS USB registry via ioreg: {exc}") from exc
+
+    search_pos = 0
+    while True:
+        match = re.search(r"^(.*)\+-o Vex Robotics IQ Brain@", out[search_pos:], re.M)
+        if not match:
+            break
+
+        start = search_pos + match.start()
+        depth = len(match.group(1))
+        lines = out[start:].splitlines()
+        block_lines = [lines[0]]
+        for line in lines[1:]:
+            node_m = re.match(r"^(.*)\+-o ", line)
+            if node_m and len(node_m.group(1)) <= depth:
+                break
+            block_lines.append(line)
+
+        block = "\n".join(block_lines)
+        vid_m = re.search(r'"idVendor"\s*=\s*(\d+)', block)
+        pid_m = re.search(r'"idProduct"\s*=\s*(\d+)', block)
+        if vid_m and pid_m and int(vid_m.group(1)) == VEX_VID and int(pid_m.group(1)) == IQ2_PID:
+            ports_by_iface: dict[int, str] = {}
+            all_callouts: list[str] = []
+            current_iface: int | None = None
+            for token in re.finditer(
+                r'"bInterfaceNumber"\s*=\s*(\d+)|"IOCalloutDevice"\s*=\s*"([^"]+)"',
+                block,
+            ):
+                if token.group(1) is not None:
+                    current_iface = int(token.group(1))
+                elif token.group(2) is not None:
+                    dev = token.group(2)
+                    all_callouts.append(dev)
+                    if current_iface is not None:
+                        ports_by_iface[current_iface] = dev
+
+            comm_port = ports_by_iface.get(1) or (all_callouts[0] if len(all_callouts) >= 1 else None)
+            user_port = ports_by_iface.get(3) or (all_callouts[1] if len(all_callouts) >= 2 else None)
+
+            if comm_port and user_port and os.path.exists(comm_port) and os.path.exists(user_port):
+                return BrainPorts(comm_port=comm_port, user_port=user_port)
+            if comm_port or user_port:
+                raise VexError(
+                    "VEX IQ Brain detected on USB, but its serial ports are still initializing. "
+                    "Wait 1-2 seconds and try again."
+                )
+
+        search_pos = start + len(lines[0])
+
+    raise VexError(
+        "No VEX IQ (2nd gen) Brain detected on USB.\n"
+        "Check that:\n"
+        "  1. The Brain is powered ON (press the Check button until the screen lights up).\n"
+        "  2. The USB-C cable supports data transfer (not charge-only) and is firmly seated."
+    )
+
+
+def ensure_vexcom() -> Path:
+    if not VEXCOM.exists():
+        raise VexError(
+            f"vexcom binary not found at {VEXCOM}. Run './vex setup' to download it."
+        )
+    return VEXCOM
+
+
+def format_vex_version(hex_str: str | None) -> str:
+    if not hex_str:
+        return "unknown"
+    try:
+        val = int(hex_str, 16)
+    except ValueError:
+        return str(hex_str)
+    major = (val >> 24) & 0xFF
+    minor = (val >> 16) & 0xFF
+    build = (val >> 8) & 0xFF
+    patch = val & 0xFF
+    return f"{major}.{minor}.{build}.{patch} ({hex_str})"
+
+
+def run_vexcom(args: list[str], *, capture: bool = False) -> subprocess.CompletedProcess[str]:
+    vexcom = ensure_vexcom()
+    cmd = [str(vexcom), *args]
+    return subprocess.run(cmd, text=True, capture_output=capture)
+
+
+def run_vexcom_progress(args: list[str], label: str) -> None:
+    """Run a vexcom transfer command that emits JSON progress lines."""
+    vexcom = ensure_vexcom()
+    cmd = [str(vexcom), *args]
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    last_percent = -1
+    raw_lines: list[str] = []
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        raw_lines.append(stripped)
+        try:
+            evt = json.loads(stripped)
+        except json.JSONDecodeError:
+            print(stripped)
+            continue
+        if "percent" in evt:
+            pct = int(evt["percent"])
+            if pct != last_percent and (pct % 10 == 0 or pct == 100):
+                phase = evt.get("phase", label)
+                print(f"\r{phase}: {pct:3d}%", end="", flush=True)
+                last_percent = pct
+        elif "error" in evt:
+            print()
+            raise VexError(f"vexcom error: {evt}")
+    if last_percent >= 0:
+        print()
+    rc = proc.wait()
+    if rc != 0:
+        detail = "\n".join(raw_lines[-8:])
+        raise VexError(f"vexcom failed (exit {rc}).\n{detail}".strip())
+
+
+def query_brain_json(comm_port: str) -> dict:
+    proc = run_vexcom(["--json", comm_port], capture=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise VexError(f"Failed to query Brain status via {comm_port}: {detail}")
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise VexError(f"Unexpected non-JSON response from vexcom:\n{proc.stdout}") from exc
+
+
+def cmd_status(_args: argparse.Namespace) -> int:
+    ports = find_brain_ports()
+    data = query_brain_json(ports.comm_port)
+    iq2 = data.get("iq2", {})
+    brain = iq2.get("brain", {})
+    system = iq2.get("system", {})
+    vms = iq2.get("vms", {}).get("items", [])
+    programs = iq2.get("programs", {}).get("items", [])
+    devices = iq2.get("devices", {}).get("items", [])
+
+    print("VEX IQ (2nd gen) Brain Connected")
+    print(f"  Comm Port : {ports.comm_port}")
+    print(f"  User Port : {ports.user_port}")
+    print(f"  Name/Team : {brain.get('name', '?')} (team {brain.get('team', '?')})")
+    print(f"  Serial    : {brain.get('ssn', '?')}")
+    print(f"  VEXos     : {format_vex_version(brain.get('vexos'))}")
+
+    if vms:
+        vm = vms[0]
+        print(f"  Python VM : {format_vex_version(vm.get('version'))}")
+    else:
+        print("  Python VM : NOT INSTALLED (run './vex vm' before running Python)")
+
+    batt = system.get("battery")
+    charging = bool(system.get("battery_charging"))
+    low_batt = bool(system.get("low_battery"))
+    batt_notes = []
+    if charging:
+        batt_notes.append("charging")
+    if low_batt:
+        batt_notes.append("LOW")
+    note_str = f" ({', '.join(batt_notes)})" if batt_notes else ""
+    print(f"  Battery   : {batt}%{note_str}" if batt is not None else "  Battery   : unknown")
+
+    print("\nSmart Ports (1-12):")
+    if devices:
+        for dev in sorted(devices, key=lambda d: d.get("port", 0)):
+            port_num = int(dev.get("port", -1)) + 1
+            dtype = dev.get("type")
+            dname = IQ2_DEVICE_TYPES.get(dtype, f"Unknown (type {dtype})")
+            ver = format_vex_version(dev.get("version"))
+            print(f"  Port {port_num:2d}   : {dname} (fw {ver})")
+    else:
+        print("  (none detected)")
+
+    print("\nProgram Slots (1-8):")
+    if programs:
+        for prog in sorted(programs, key=lambda p: p.get("slot", 0)):
+            slot_val = prog.get("slot")
+            slot = int(slot_val) + 1 if isinstance(slot_val, int) else "?"
+            name = prog.get("file") or prog.get("name") or prog.get("binfile") or "?"
+            size = prog.get("size", 0)
+            ptype = prog.get("type", "")
+            print(f"  Slot {slot}    : {name} ({size} bytes, {ptype})")
+    else:
+        print("  (all 8 slots empty)")
+
+    return 0
+
+
+def upload_program(file_path: Path, slot: int, name: str | None, *, run_after: bool) -> int:
+    if not file_path.exists():
+        raise VexError(f"Source file not found: {file_path}")
+    if not 1 <= slot <= 8:
+        raise VexError(f"Slot must be between 1 and 8 (got {slot}).")
+
+    ports = find_brain_ports()
+    prog_name = name or file_path.stem
+
+    args = [
+        "--name", prog_name,
+        "--slot", str(slot),
+        "--write", str(file_path),
+        "--json",
+        "--progress",
+    ]
+    if run_after:
+        args.append("--run")
+    args.append(ports.comm_port)
+
+    action = "Uploading & starting" if run_after else "Uploading"
+    print(f"{action} '{prog_name}' ({file_path.name}) -> Slot {slot} on {ports.comm_port}")
+    run_vexcom_progress(args, "upload")
+    print("Done." + (" Program running on Brain." if run_after else ""))
+    return 0
+
+
+def cmd_upload(args: argparse.Namespace) -> int:
+    return upload_program(Path(args.file).resolve(), args.slot, args.name, run_after=False)
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    return upload_program(Path(args.file).resolve(), args.slot, args.name, run_after=True)
+
+
+def cmd_stop(_args: argparse.Namespace) -> int:
+    ports = find_brain_ports()
+    proc = run_vexcom(["--stop", ports.comm_port], capture=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise VexError(f"Failed to stop program: {detail}")
+    print("Stopped running program on Brain.")
+    return 0
+
+
+def cmd_vm(_args: argparse.Namespace) -> int:
+    if not PYTHON_VM.exists():
+        raise VexError(
+            f"Python VM binary not found at {PYTHON_VM}. Run './vex setup' to download it."
+        )
+    ports = find_brain_ports()
+    print(f"Flashing IQ2 Python VM ({PYTHON_VM.name}) to {ports.comm_port}...")
+    run_vexcom_progress(
+        [ports.comm_port, f"--python={PYTHON_VM}", "--json", "--progress"],
+        "python_vm",
+    )
+    print("Python VM installed successfully.")
+    return 0
+
+
+def configure_raw_serial(fd: int) -> None:
+    attrs = termios.tcgetattr(fd)
+    attrs[0] &= ~(
+        termios.IGNBRK
+        | termios.BRKINT
+        | termios.PARMRK
+        | termios.ISTRIP
+        | termios.INLCR
+        | termios.IGNCR
+        | termios.ICRNL
+        | termios.IXON
+    )
+    attrs[1] &= ~termios.OPOST
+    attrs[2] &= ~(termios.CSIZE | termios.PARENB)
+    attrs[2] |= termios.CS8 | termios.CLOCAL | termios.CREAD
+    attrs[3] &= ~(
+        termios.ECHO
+        | termios.ECHONL
+        | termios.ICANON
+        | termios.ISIG
+        | termios.IEXTEN
+    )
+    attrs[4] = termios.B115200
+    attrs[5] = termios.B115200
+    attrs[6][termios.VMIN] = 0
+    attrs[6][termios.VTIME] = 0
+    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+
+
+def cmd_console(args: argparse.Namespace) -> int:
+    ports = find_brain_ports()
+    print(
+        f"Connected to User Port {ports.user_port} (115200 8N1). "
+        + (f"Timeout: {args.timeout}s. " if args.timeout else "")
+        + "Press Ctrl-C to exit.",
+        file=sys.stderr,
+    )
+
+    try:
+        serial_fd = os.open(ports.user_port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError as exc:
+        raise VexError(f"Unable to open User Port {ports.user_port}: {exc}") from exc
+
+    stdin_fd = sys.stdin.fileno() if sys.stdin.isatty() else None
+    saved_stdin_attrs = termios.tcgetattr(stdin_fd) if stdin_fd is not None else None
+    deadline = (time.monotonic() + args.timeout) if args.timeout else None
+
+    try:
+        configure_raw_serial(serial_fd)
+        if stdin_fd is not None:
+            tty.setraw(stdin_fd)
+
+        while True:
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+
+            wait_s = 0.25
+            if deadline is not None:
+                wait_s = min(wait_s, max(0.0, deadline - time.monotonic()))
+
+            watch_fds = [serial_fd]
+            if stdin_fd is not None:
+                watch_fds.append(stdin_fd)
+
+            try:
+                readable, _, _ = select.select(watch_fds, [], [], wait_s)
+            except InterruptedError:
+                continue
+
+            if serial_fd in readable:
+                try:
+                    chunk = os.read(serial_fd, 4096)
+                except BlockingIOError:
+                    chunk = b""
+                except OSError:
+                    print("\n[Serial connection lost]", file=sys.stderr)
+                    break
+
+                if not chunk:
+                    if not os.path.exists(ports.user_port):
+                        print("\n[VEX IQ Brain disconnected]", file=sys.stderr)
+                        break
+                    time.sleep(0.05)
+                else:
+                    sys.stdout.buffer.write(chunk)
+                    sys.stdout.buffer.flush()
+
+            if stdin_fd is not None and stdin_fd in readable:
+                user_bytes = os.read(stdin_fd, 1024)
+                if b"\x03" in user_bytes:  # Ctrl-C in raw mode
+                    break
+                if user_bytes:
+                    try:
+                        os.write(serial_fd, user_bytes)
+                    except OSError:
+                        print("\n[Serial write failed]", file=sys.stderr)
+                        break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if saved_stdin_attrs is not None and stdin_fd is not None:
+            termios.tcsetattr(stdin_fd, termios.TCSADRAIN, saved_stdin_attrs)
+        os.close(serial_fd)
+        print(file=sys.stderr)
+
+    return 0
+
+
+def print_monitor_digest(rows: list[dict[str, str]], log_path: Path, elapsed_s: float) -> None:
+    print("\n=== Telemetry Diagnostic Digest ===", file=sys.stderr)
+    print(f"  Samples  : {len(rows)} over {elapsed_s:.2f}s", file=sys.stderr)
+    print(f"  CSV Log  : {log_path}", file=sys.stderr)
+    if not rows:
+        print("  (no [TEL] samples captured)", file=sys.stderr)
+        return
+
+    states = Counter(r.get("state", "?") for r in rows)
+    state_str = ", ".join(f"{k}={v}" for k, v in states.most_common())
+    print(f"  States   : {state_str}", file=sys.stderr)
+
+    raw_vals: list[float] = []
+    dropouts = 0
+    close_holds = 0
+    loop_vals: list[float] = []
+    nonzero_rows: list[dict[str, str]] = []
+
+    for r in rows:
+        try:
+            det = int(float(r.get("det", "0")))
+            raw = float(r.get("raw_mm", "-1"))
+            ch = int(float(r.get("close_hold", "0")))
+            l_ms = float(r.get("loop_ms", "0"))
+            cmd = float(r.get("cmd_rpm", "0"))
+        except ValueError:
+            continue
+        if det == 0 or raw < 0:
+            dropouts += 1
+        else:
+            raw_vals.append(raw)
+        if ch:
+            close_holds += 1
+        loop_vals.append(l_ms)
+        if cmd > 0.1:
+            nonzero_rows.append(r)
+
+    if raw_vals:
+        print(
+            f"  Distance : min={min(raw_vals):.1f}mm max={max(raw_vals):.1f}mm "
+            f"dropouts={dropouts} close_hold={close_holds}",
+            file=sys.stderr,
+        )
+    else:
+        print(f"  Distance : no object detected (dropouts={dropouts}, close_hold={close_holds})", file=sys.stderr)
+
+    if nonzero_rows:
+        avg = lambda key: sum(float(r[key]) for r in nonzero_rows) / len(nonzero_rows)
+        dpos_sum = 0.0
+        dt_sum_ms = 0.0
+        for prev, cur in zip(rows, rows[1:]):
+            try:
+                if float(prev["cmd_rpm"]) > 0.1 and float(cur["cmd_rpm"]) > 0.1:
+                    dt = float(cur["t_ms"]) - float(prev["t_ms"])
+                    if dt > 0:
+                        dpos_sum += float(cur["pos_deg"]) - float(prev["pos_deg"])
+                        dt_sum_ms += dt
+            except (KeyError, ValueError):
+                pass
+        enc_rpm = (dpos_sum / 360.0) / (dt_sum_ms / 60000.0) if dt_sum_ms > 0 else 0.0
+        print(
+            f"  Motor(n={len(nonzero_rows)}): avg cmd={avg('cmd_rpm'):.1f}rpm "
+            f"mot_cmd={avg('mot_cmd_rpm'):.1f}rpm act={avg('act_rpm'):.1f}rpm "
+            f"enc_true={enc_rpm:.1f}rpm act_pct={avg('act_pct'):.1f}% cur={avg('cur_a'):.2f}A",
+            file=sys.stderr,
+        )
+    else:
+        print("  Motor    : cmd_rpm=0 on all samples", file=sys.stderr)
+
+    if loop_vals:
+        print(
+            f"  Loop ms  : min={min(loop_vals):.0f} med={statistics.median(loop_vals):.0f} "
+            f"max={max(loop_vals):.0f}",
+            file=sys.stderr,
+        )
+
+
+def cmd_monitor(args: argparse.Namespace) -> int:
+    ports = find_brain_ports()
+    log_path = Path(args.log)
+    if not log_path.is_absolute():
+        log_path = ROOT / log_path
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    print(
+        f"Monitoring {ports.user_port} -> {log_path} "
+        + (f"for {args.seconds}s " if args.seconds else "")
+        + "(Ctrl-C to exit)",
+        file=sys.stderr,
+    )
+
+    try:
+        serial_fd = os.open(ports.user_port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError as exc:
+        raise VexError(f"Unable to open User Port {ports.user_port}: {exc}") from exc
+
+    header: list[str] | None = None
+    rows: list[dict[str, str]] = []
+    buf = ""
+    start_t = time.monotonic()
+    deadline = (start_t + args.seconds) if args.seconds else None
+
+    try:
+        configure_raw_serial(serial_fd)
+        with log_path.open("w", encoding="utf-8") as csv_f:
+            while True:
+                if deadline is not None and time.monotonic() >= deadline:
+                    break
+
+                wait_s = 0.2
+                if deadline is not None:
+                    wait_s = min(wait_s, max(0.0, deadline - time.monotonic()))
+
+                try:
+                    readable, _, _ = select.select([serial_fd], [], [], wait_s)
+                except InterruptedError:
+                    continue
+
+                if serial_fd not in readable:
+                    continue
+
+                try:
+                    chunk = os.read(serial_fd, 4096)
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    print("\n[Serial connection lost]", file=sys.stderr)
+                    break
+
+                if not chunk:
+                    if not os.path.exists(ports.user_port):
+                        print("\n[VEX IQ Brain disconnected]", file=sys.stderr)
+                        break
+                    time.sleep(0.02)
+                    continue
+
+                buf += chunk.decode("utf-8", "replace")
+                while "\n" in buf:
+                    raw_line, buf = buf.split("\n", 1)
+                    line = raw_line.rstrip("\r")
+                    if not line:
+                        continue
+                    print(line, flush=True)
+
+                    if line.startswith("[TEL_HDR] "):
+                        cols = [c.strip() for c in line[len("[TEL_HDR] "):].split(",")]
+                        if header is None:
+                            header = cols
+                            csv_f.write(",".join(header) + "\n")
+                            csv_f.flush()
+                    elif line.startswith("[TEL] "):
+                        vals = [v.strip() for v in line[len("[TEL] "):].split(",")]
+                        if header is None:
+                            header = list(DEFAULT_TEL_HEADER)
+                            csv_f.write(",".join(header) + "\n")
+                        csv_f.write(",".join(vals) + "\n")
+                        csv_f.flush()
+                        if len(vals) == len(header):
+                            rows.append(dict(zip(header, vals)))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        os.close(serial_fd)
+
+    print_monitor_digest(rows, log_path, time.monotonic() - start_t)
+    return 0
+
+
+def download_file(url: str, dest: Path, label: str) -> None:
+    print(f"Downloading {label}...")
+    req = urllib.request.Request(url, headers={"User-Agent": "vex-iq2-cli/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as out:
+            shutil.copyfileobj(resp, out)
+    except Exception as exc:
+        raise VexError(f"Failed to download {label} from {url}: {exc}") from exc
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    """Download official VEX vexcom CLI and IQ2 Python SDK into gitignored .vex/."""
+    if sys.platform != "darwin":
+        raise VexError("./vex setup currently installs macOS binaries (Darwin).")
+
+    if VEXCOM.exists() and PYTHON_VM.exists() and not args.force:
+        print("VEX tools and IQ2 Python SDK are already installed in .vex/ (use --force to re-download).")
+        return 0
+
+    vexcom_dir = VEXCOM.parent
+    sdk_dir = ROOT / ".vex" / "sdk"
+    vexcom_dir.mkdir(parents=True, exist_ok=True)
+    sdk_dir.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        vexcom_zip = tmp_path / "vexcom.zip"
+        sdk_zip = tmp_path / "sdk.zip"
+
+        download_file(VEXCOM_URL, vexcom_zip, "vexcom 1.0.2.2")
+        with zipfile.ZipFile(vexcom_zip) as zf:
+            wanted = {"osx/vexcom": "vexcom", "osx/libusb-1.0.0.dylib": "libusb-1.0.0.dylib", "LICENSE": "LICENSE"}
+            for member, target_name in wanted.items():
+                if member not in zf.namelist():
+                    raise VexError(f"Expected '{member}' inside {VEXCOM_URL}")
+                target_path = vexcom_dir / target_name
+                with zf.open(member) as src_f, open(target_path, "wb") as dst_f:
+                    shutil.copyfileobj(src_f, dst_f)
+
+        os.chmod(VEXCOM, 0o755)
+        os.chmod(vexcom_dir / "libusb-1.0.0.dylib", 0o755)
+        subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(vexcom_dir)], check=False)
+
+        download_file(SDK_URL, sdk_zip, "IQ2 Python SDK 1.0.0.21")
+        with zipfile.ZipFile(sdk_zip) as zf:
+            sdk_resolved = sdk_dir.resolve()
+            for info in zf.infolist():
+                out_path = (sdk_dir / info.filename).resolve()
+                if not out_path.is_relative_to(sdk_resolved):
+                    raise VexError(f"Unsafe zip entry path: {info.filename}")
+                if info.is_dir():
+                    out_path.mkdir(parents=True, exist_ok=True)
+                else:
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info) as src_f, open(out_path, "wb") as dst_f:
+                        shutil.copyfileobj(src_f, dst_f)
+
+    print(f"Setup complete: {VEXCOM} and {PYTHON_VM} ready.")
+    return 0
+
+
+def cmd_raw(args: argparse.Namespace) -> int:
+    raw_args = list(args.vexcom_args)
+    if raw_args and raw_args[0] == "--":
+        raw_args = raw_args[1:]
+    proc = run_vexcom(raw_args, capture=False)
+    return proc.returncode
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="./vex",
+        description="CLI helper for VEX IQ (2nd gen) Python development on macOS.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_setup = sub.add_parser("setup", help="Download official VEX vexcom CLI and IQ2 Python SDK into .vex/")
+    p_setup.add_argument("--force", action="store_true", help="Re-download tools and SDK even if already present")
+
+    sub.add_parser("status", help="Show detected USB ports, Brain firmware, battery, devices, and slots")
+
+    for cmd_name, help_text in [
+        ("upload", "Upload a Python file to a Brain slot without starting it"),
+        ("run", "Upload a Python file to a Brain slot and start running it immediately"),
+    ]:
+        p = sub.add_parser(cmd_name, help=help_text)
+        p.add_argument("file", nargs="?", default=str(DEFAULT_SCRIPT), help="Python file (default: src/approach.py)")
+        p.add_argument("--slot", type=int, default=1, help="Program slot 1-8 (default: 1)")
+        p.add_argument("--name", default=None, help="Program name on Brain (default: filename stem)")
+
+    sub.add_parser("stop", help="Stop the currently running program on the Brain")
+
+    p_con = sub.add_parser("console", help="Stream live print() output from the Brain User Port")
+    p_con.add_argument("--timeout", type=float, default=None, help="Exit after N seconds")
+
+    p_mon = sub.add_parser("monitor", help="Stream telemetry, log CSV, and print a diagnostic digest")
+    p_mon.add_argument("--seconds", type=float, default=None, help="Capture duration in seconds")
+    p_mon.add_argument("--log", default=str(DEFAULT_TEL_LOG), help="CSV output path (default: logs/telemetry_latest.csv)")
+
+    sub.add_parser("vm", help="Flash the IQ2 Python VM (python_vm.bin) onto the Brain")
+
+    p_raw = sub.add_parser("raw", help="Pass raw arguments directly to vexcom")
+    p_raw.add_argument("vexcom_args", nargs=argparse.REMAINDER, help="Arguments passed to vexcom")
+
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    handlers = {
+        "setup": cmd_setup,
+        "status": cmd_status,
+        "upload": cmd_upload,
+        "run": cmd_run,
+        "stop": cmd_stop,
+        "console": cmd_console,
+        "monitor": cmd_monitor,
+        "vm": cmd_vm,
+        "raw": cmd_raw,
+    }
+    try:
+        return handlers[args.command](args)
+    except VexError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
