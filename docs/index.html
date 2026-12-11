@@ -944,8 +944,8 @@
           <div class="slider-list">
             <div class="slider-row">
               <label for="kpSlider">P · Proportional</label>
-              <input id="kpSlider" type="range" min="0.1" max="2.5" step="0.05" value="0.65" />
-              <span id="kpVal" class="slider-num">0.65</span>
+              <input id="kpSlider" type="range" min="0.1" max="2.5" step="0.05" value="0.70" />
+              <span id="kpVal" class="slider-num">0.70</span>
             </div>
             <div class="slider-row">
               <label for="kiSlider">I · Integral</label>
@@ -1276,27 +1276,27 @@
       const CM_PER_S_PER_RPM = 0.333; // ~35 cm/s at 105 RPM
 
       const PRESETS = {
-        normal:   { name: "Normal",   mass: 1.5, slowCm: 34.3, coastGain: 0.962, fric: 18 },
-        heavy:    { name: "Heavy",    mass: 3.0, slowCm: 53.8, coastGain: 0.985, fric: 20 },
-        slippery: { name: "Slippery", mass: 1.5, slowCm: 52.3, coastGain: 0.988, fric: 14 },
-        light:    { name: "Light",    mass: 0.8, slowCm: 22.6, coastGain: 0.920, fric: 15 },
+        normal:   { name: "Normal",   mass: 1.5, slowCm: 34.3, coastGain: 0.946, fric: 18, decelRpmS: 175 },
+        heavy:    { name: "Heavy",    mass: 3.0, slowCm: 53.8, coastGain: 0.978, fric: 20, decelRpmS: 100 },
+        slippery: { name: "Slippery", mass: 1.5, slowCm: 52.3, coastGain: 0.984, fric: 14, decelRpmS: 95  },
+        light:    { name: "Light",    mass: 0.8, slowCm: 22.6, coastGain: 0.915, fric: 15, decelRpmS: 270 },
       };
 
       const MODES = {
         onoff: {
-          kp: 1.2, ki: 0.0, antiWindup: true,
+          kp: 1.20, ki: 0.0, antiWindup: true,
           desc: "<strong>On / Off:</strong> Full speed until crossing 12 cm, then cuts power! Momentum makes the robot coast right over the stop line (<strong>overshoot</strong>)."
         },
         p: {
-          kp: 0.45, ki: 0.0, antiWindup: true,
+          kp: 0.62, ki: 0.0, antiWindup: true,
           desc: "<strong>P Only (Proportional):</strong> Push shrinks in proportion to the remaining Gap—so close to the goal, P gets weaker than sticky <strong>Friction</strong> and stalls short!"
         },
         pi: {
-          kp: 0.65, ki: 1.2, antiWindup: true,
+          kp: 0.70, ki: 1.2, antiWindup: true,
           desc: "<strong>P + I (Smooth Team):</strong> <strong>P (Proportional)</strong> slows smoothly, while <strong>I (Integral)</strong> remembers any stall time and boosts power until rolling onto 12 cm!"
         },
         toomuchi: {
-          kp: 0.95, ki: 3.6, antiWindup: false,
+          kp: 0.75, ki: 3.6, antiWindup: false,
           desc: "<strong>Too Much I (Windup!):</strong> <strong>Integral (I)</strong> piles up way too fast without caps—after reaching 12 cm, leftover I keeps shoving, causing overshoot wiggles!"
         }
       };
@@ -1314,7 +1314,7 @@
         wheelDeg: 0,
         pPct: 0,
         iPct: 0,
-        kp: 0.65,
+        kp: 0.70,
         ki: 1.2,
         baseFric: 18,
         t: 0,
@@ -1436,6 +1436,7 @@
         const pr = PRESETS[sim.preset];
         const effFric = Math.min(82, sim.baseFric + (sim.dragging ? 28 : 0));
         const gapCm = sim.distCm - STOP_CM;
+        const useAntiWindup = sim.ki <= 2.2;
 
         let targetRpm = 0;
         let drivePct = 0;
@@ -1447,45 +1448,57 @@
           sim.iPct = 0;
         } else {
           // Smooth target curve inside slowCm -> STOP_CM
+          const slowSpan = Math.max(1, pr.slowCm - STOP_CM);
           if (sim.distCm > pr.slowCm) {
             targetRpm = MAX_RPM;
+          } else if (gapCm > 0.18) {
+            const frac = gapCm / slowSpan;
+            targetRpm = Math.min(MAX_RPM, Math.max(7.5, frac * MAX_RPM));
+          } else if (!useAntiWindup && gapCm < -0.18) {
+            targetRpm = Math.max(-65, gapCm * 7.5);
           } else {
-            const frac = gapCm / Math.max(1, pr.slowCm - STOP_CM);
-            if (gapCm > 0.35) {
-              targetRpm = Math.max(7.5, Math.min(MAX_RPM, frac * MAX_RPM));
-            } else if (sim.mode === "toomuchi" && gapCm < -0.5) {
-              targetRpm = Math.max(-55, gapCm * 8);
-            } else {
-              targetRpm = 0;
-            }
+            targetRpm = 0;
           }
 
-          // At close range (or while stuck), P pushes proportionally to speed error + small position gap
           const velErrRpm = targetRpm - sim.actualRpm;
-          const posBoost = gapCm > 0.35 ? Math.min(18, gapCm * 0.9 * sim.kp) : (sim.mode === "toomuchi" ? gapCm * 2.2 : 0);
-          sim.pPct = sim.kp * velErrRpm * 0.55 + posBoost;
+          if (useAntiWindup) {
+            const baseP = (targetRpm / MAX_RPM) * 74 * (sim.kp / 0.70);
+            sim.pPct = baseP + sim.kp * velErrRpm * 0.75;
+          } else {
+            const baseP = (targetRpm / MAX_RPM) * 58 * (sim.kp / 0.75);
+            sim.pPct = baseP + sim.kp * velErrRpm * 0.22 + gapCm * 1.3;
+          }
 
           // Integral (Memory Helper)
-          const useAntiWindup = MODES[sim.mode].antiWindup;
           if (sim.ki > 0) {
-            const iRate = (velErrRpm * 0.35 + (gapCm > 0.35 ? Math.min(14, gapCm * 1.1) : gapCm * 1.6)) * sim.ki * dt;
             if (useAntiWindup) {
-              // Conditional anti-windup: stop winding past max or keep steady when stopped inside band
-              if (Math.abs(gapCm) <= 0.4 && Math.abs(sim.actualRpm) < 1.5) {
-                sim.iPct *= 0.85;
-              } else if ((sim.pPct + sim.iPct < 95 || iRate < 0) && (sim.pPct + sim.iPct > -60 || iRate > 0)) {
-                sim.iPct = Math.max(-25, Math.min(68, sim.iPct + iRate));
+              if (gapCm <= 0.18 && Math.abs(sim.actualRpm) < 2) {
+                sim.iPct *= 0.80;
+                sim.pPct = 0;
+              } else {
+                const rawI = sim.iPct + velErrRpm * 0.72 * sim.ki * dt;
+                const satHi = (sim.pPct + sim.iPct >= 95) && velErrRpm > 0;
+                const satLo = (sim.pPct + sim.iPct <= -60) && velErrRpm < 0;
+                if (!satHi && !satLo) {
+                  sim.iPct = Math.max(-12, Math.min(62, rawI));
+                }
+                if (velErrRpm < -4 && sim.iPct > effFric + 4) {
+                  sim.iPct = Math.max(effFric + 4, sim.iPct + velErrRpm * 0.95 * dt);
+                }
               }
             } else {
-              // Uncapped windup creates classic overshoot / wiggle!
-              sim.iPct = Math.max(-85, Math.min(95, sim.iPct + iRate * 1.5));
+              // Uncapped windup creates classic overshoot & wiggle!
+              const iRate = (gapCm * 4.5 + velErrRpm * 0.18) * sim.ki * dt;
+              sim.iPct = Math.max(-76, Math.min(76, sim.iPct + iRate));
+              sim.iPct *= Math.pow(0.996, dt * 60);
             }
           } else {
             sim.iPct = 0;
           }
 
-          if (Math.abs(gapCm) <= 0.35 && useAntiWindup && sim.mode !== "toomuchi") {
+          if (gapCm <= 0.18 && useAntiWindup) {
             sim.pPct = 0;
+            sim.iPct *= 0.75;
             drivePct = 0;
           } else {
             drivePct = Math.max(-95, Math.min(95, sim.pPct + sim.iPct));
@@ -1495,33 +1508,30 @@
         sim.targetRpm = targetRpm;
 
         // Apply motor torque vs sticky friction threshold + mass inertia
-        let netEffort = 0;
-        if (Math.abs(drivePct) > effFric) {
-          netEffort = drivePct - Math.sign(drivePct) * effFric;
-        } else if (Math.abs(sim.actualRpm) > 4) {
-          // Kinetic sliding friction drags wheel down faster on heavy/sticky setups
-          netEffort = -Math.sign(sim.actualRpm) * (effFric * 0.42);
-        } else {
-          // Stiction holds stationary wheel
-          netEffort = 0;
-          if (sim.mode === "onoff" && gapCm <= 0) {
-            // Coast with real mass/slippery momentum!
-            sim.actualRpm *= Math.pow(pr.coastGain, dt * 60);
-          } else {
-            sim.actualRpm *= 0.65;
-            if (Math.abs(sim.actualRpm) < 0.8) sim.actualRpm = 0;
-          }
-        }
-
         if (sim.mode === "onoff" && gapCm <= 0) {
           sim.actualRpm *= Math.pow(pr.coastGain, dt * 60);
           if (Math.abs(sim.actualRpm) < 0.8) sim.actualRpm = 0;
+        } else if (gapCm <= 0.18 && useAntiWindup && sim.mode !== "onoff") {
+          const stepBrake = pr.decelRpmS * 1.5 * dt;
+          if (Math.abs(sim.actualRpm) <= stepBrake) sim.actualRpm = 0;
+          else sim.actualRpm -= Math.sign(sim.actualRpm) * stepBrake;
         } else {
-          const desiredMotorRpm = (netEffort / (100 - effFric)) * MAX_RPM * 1.25;
-          const accelFactor = 1 - Math.exp(-(dt * 5.2) / pr.mass);
-          sim.actualRpm += (desiredMotorRpm - sim.actualRpm) * accelFactor;
-          if (Math.abs(drivePct) <= effFric && Math.abs(sim.actualRpm) < 1.2) {
-            sim.actualRpm = 0;
+          let desiredMotorRpm = 0;
+          if (Math.abs(drivePct) > effFric) {
+            const netEffort = drivePct - Math.sign(drivePct) * effFric;
+            desiredMotorRpm = (netEffort / (100 - effFric)) * MAX_RPM * 1.15;
+            const maxRate = useAntiWindup
+              ? ((Math.abs(desiredMotorRpm) < Math.abs(sim.actualRpm) || Math.sign(desiredMotorRpm) !== Math.sign(sim.actualRpm))
+                ? pr.decelRpmS * 1.35
+                : (240 / Math.sqrt(pr.mass)))
+              : (170 / Math.sqrt(pr.mass));
+            const delta = desiredMotorRpm - sim.actualRpm;
+            const maxStep = maxRate * dt;
+            sim.actualRpm += Math.max(-maxStep, Math.min(maxStep, delta));
+          } else {
+            const fricBrake = (effFric * 7.5 + pr.decelRpmS * 0.55) * dt;
+            if (Math.abs(sim.actualRpm) <= fricBrake) sim.actualRpm = 0;
+            else sim.actualRpm -= Math.sign(sim.actualRpm) * fricBrake;
           }
         }
 
@@ -1566,14 +1576,14 @@
           badge.classList.add("ok");
           badge.textContent = "ON GOAL!";
           sim.bubble = "Stopped right on 12 cm!";
-        } else if (gapCm > 1.5 && Math.abs(sim.actualRpm) < 1 && sim.pPct + sim.iPct <= effFric) {
+        } else if (gapCm > 1.2 && Math.abs(sim.actualRpm) < 1 && sim.pPct + sim.iPct <= effFric + 0.5) {
           badge.classList.add("warn");
           badge.textContent = "STUCK SHORT!";
           sim.bubble = "P push too weak for friction!";
         } else if (gapCm < -1.0) {
           badge.classList.add("bad");
           badge.textContent = "OVERSHOOT!";
-          sim.bubble = sim.mode === "toomuchi" ? "Whoa! Too much I wiggle!" : "Slid past the stop line!";
+          sim.bubble = sim.ki > 2.2 ? "Whoa! Too much I wiggle!" : "Slid past the stop line!";
         } else if (sim.distCm <= PRESETS[sim.preset].slowCm) {
           badge.classList.add("info");
           badge.textContent = "SLOWING";
