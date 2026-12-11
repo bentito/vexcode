@@ -676,9 +676,105 @@
       cursor: pointer;
     }
 
+    /* Tab 5: Full Glossary */
+    .gloss-all-btn {
+      border-style: dashed;
+      border-color: var(--vx-primary);
+      color: var(--vx-primary);
+    }
+
+    .glossary-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+      margin-top: 10px;
+    }
+
+    .glossary-search {
+      width: 100%;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--vx-border);
+      background: var(--vx-secondary);
+      color: var(--vx-fg);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .glossary-search::placeholder {
+      color: var(--vx-muted-fg);
+    }
+
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .glossary-item {
+      background: var(--vx-card);
+      border: 1px solid var(--vx-border);
+      border-radius: var(--vx-radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      break-inside: avoid;
+    }
+
+    .glossary-item-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .glossary-term {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--vx-fg);
+    }
+
+    .cat-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+    }
+
+    .cat-brain { color: var(--vx-primary); border-color: var(--vx-primary); }
+    .cat-physics { color: var(--vx-warning); border-color: var(--vx-warning); }
+    .cat-units { color: var(--vx-success); border-color: var(--vx-success); }
+    .cat-hardware { color: var(--vx-helper); border-color: var(--vx-helper); }
+
+    .glossary-body {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--vx-muted-fg);
+      line-height: 1.45;
+    }
+
+    .glossary-body strong {
+      color: var(--vx-fg);
+    }
+
+    .glossary-ex {
+      margin: 0;
+      font-size: 12px;
+      color: var(--vx-fg);
+      opacity: 0.9;
+      font-style: italic;
+    }
+
     @media (max-width: 640px) {
       .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .two-col, .cards-2x2, .calc-grid, .whatif-grid, .quiz-opts, .pi-grid, .vocab-grid {
+      .two-col, .cards-2x2, .calc-grid, .whatif-grid, .quiz-opts, .pi-grid, .vocab-grid, .glossary-grid {
         grid-template-columns: minmax(0, 1fr);
       }
       .slider-row {
@@ -690,7 +786,7 @@
       .tab-nav, .standalone-bar, .no-print {
         display: none !important;
       }
-      #panel-lesson {
+      .tab-panel.active {
         display: flex !important;
       }
       .whatif-ans {
@@ -716,10 +812,11 @@
     </div>
 
     <div class="tab-nav" role="tablist" aria-label="Lesson sections">
-      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="lab">1. Robot Stop-Line Lab</button>
-      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="real">2. Real Robot Data</button>
-      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lesson">3. Lesson Plan (50m)</button>
-      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="quiz">4. 4th-Grade Quiz</button>
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="lab">1. Stop-Line Lab</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="real">2. Real Data</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lesson">3. Lesson Plan</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="quiz">4. Quiz</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="glossary">5. Glossary (36)</button>
     </div>
 
     <!-- TAB 1: INTERACTIVE SIMULATOR -->
@@ -754,6 +851,7 @@
             <button type="button" class="gloss-btn" data-term="windup">Overshoot &amp; Windup</button>
             <button type="button" class="gloss-btn" data-term="closed">Closed-Loop</button>
             <button type="button" class="gloss-btn" data-term="telemetry">Telemetry</button>
+            <button type="button" class="gloss-btn gloss-all-btn" id="openGlossaryBtn">All 36 Words →</button>
           </div>
           <div id="glossDef" class="gloss-def"></div>
         </div>
@@ -1026,6 +1124,35 @@
         <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 3 (Stop Windup Wiggles):</strong> Pick <em>Too Much I (Windup!)</em>, watch it overshoot, then pull the <strong>I · Integral</strong> slider down to <span class="code-chip">1.2</span> until it stops smoothly!</span></label>
       </div>
     </section>
+
+    <!-- TAB 5: FULL 4TH-GRADE GLOSSARY -->
+    <section id="panel-glossary" class="tab-panel" role="tabpanel">
+      <div class="box">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title" style="margin:0;">4th-Grade Robot &amp; PI Control Glossary</h2>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Every tricky science, math, and robotics word used in this lesson — explained in plain English.</div>
+          </div>
+          <div class="btn-group">
+            <span id="glossaryCountBadge" class="status-badge info">36 / 36 words</span>
+            <button type="button" class="action-btn no-print" onclick="window.print()">Print Glossary</button>
+          </div>
+        </div>
+        <div class="glossary-controls no-print">
+          <input id="glossarySearch" class="glossary-search" type="search" placeholder="Search a word (e.g. RPM, stiction, mm, torque, windup)..." aria-label="Search glossary" />
+          <div class="btn-group" id="glossaryCatBtns" aria-label="Filter glossary by topic">
+            <button type="button" class="pill-btn active" data-cat="all">All</button>
+            <button type="button" class="pill-btn" data-cat="brain">Brain &amp; PI</button>
+            <button type="button" class="pill-btn" data-cat="physics">Physics &amp; Motion</button>
+            <button type="button" class="pill-btn" data-cat="units">Units &amp; Math</button>
+            <button type="button" class="pill-btn" data-cat="hardware">Robot Parts</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="glossaryGrid" class="glossary-grid"></div>
+      <div id="glossaryEmpty" class="box" style="display:none;text-align:center;color:var(--vx-muted-fg);">No matching words found — try clearing your search!</div>
+    </section>
   </div>
 
   <script>
@@ -1094,22 +1221,29 @@
       /* ---------------- TAB SWITCHING ---------------- */
       const tabBtns = document.querySelectorAll(".tab-btn");
       const tabPanels = document.querySelectorAll(".tab-panel");
-      tabBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.tab;
-          tabBtns.forEach((b) => {
-            const active = b === btn;
-            b.classList.toggle("active", active);
-            b.setAttribute("aria-selected", String(active));
-          });
-          tabPanels.forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
-          if (id === "real") drawRealChart();
-          if (id === "lab") {
-            drawTrack();
-            drawChart();
-          }
+      function activateTab(id) {
+        tabBtns.forEach((b) => {
+          const active = b.dataset.tab === id;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
         });
+        tabPanels.forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
+        if (id === "real") drawRealChart();
+        if (id === "lab") {
+          drawTrack();
+          drawChart();
+        }
+      }
+      tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => activateTab(btn.dataset.tab));
       });
+      const openGlossaryBtn = document.getElementById("openGlossaryBtn");
+      if (openGlossaryBtn) {
+        openGlossaryBtn.addEventListener("click", () => {
+          activateTab("glossary");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
 
       /* ---------------- JARGON DECODER ---------------- */
       const GLOSSARY = {
@@ -2012,6 +2146,111 @@
         });
         quizList.appendChild(card);
       });
+
+      /* ---------------- FULL 4TH-GRADE GLOSSARY (36 TERMS) ---------------- */
+      const GLOSSARY_CATEGORIES = {
+        brain: { label: "Brain & PI", cls: "cat-brain" },
+        physics: { label: "Physics & Motion", cls: "cat-physics" },
+        units: { label: "Units & Math", cls: "cat-units" },
+        hardware: { label: "Robot Parts", cls: "cat-hardware" }
+      };
+
+      const GLOSSARY_FULL = [
+        { term: "PI Control", cat: "brain", pron: "P-I", def: "Using <strong>Proportional (P)</strong> and <strong>Integral (I)</strong> together so a robot slows down smoothly and still reaches its exact goal without stalling short.", ex: "Like slowing your bike smoothly and giving one extra pedal kick if gravel slows you down early." },
+        { term: "P — Proportional", cat: "brain", pron: "pro-POR-shun-ul", def: "Motor push matches the size of the <strong>Gap right now</strong>. Far away = big push; close to the goal = gentle push.", ex: "Easing off bike pedals as a stop sign gets closer." },
+        { term: "I — Integral", cat: "brain", pron: "IN-teh-grul", def: "The robot's <strong>Memory Helper</strong>: adds up past gaps over time so extra push builds whenever sticky friction holds the wheel back.", ex: "Pushing a heavy cardboard box harder and harder when a light push won't budge it." },
+        { term: "Controller", cat: "brain", pron: "", def: "The decision rules inside the robot's brain that read sensors and calculate how hard to spin the motor.", ex: "The brain code running inside src/approach.py." },
+        { term: "Goal / Target (Setpoint)", cat: "brain", pron: "", def: "The exact spot or speed we want the robot to hit — stopping cleanly at <strong>12 cm</strong> from the wall or holding a target RPM.", ex: "Stopping with your toes right on the hallway tape line." },
+        { term: "Actual", cat: "brain", pron: "", def: "What is really happening right now according to the robot's sensors (real distance or real wheel RPM), compared to the Goal.", ex: "Looking down at your bike speedometer." },
+        { term: "Gap (Error)", cat: "brain", pron: "", def: "<strong>Actual − Goal</strong>. How much distance or speed is still left to fix. In engineering, Error just means the gap left to close—not a mistake!", ex: "30 cm away − 12 cm goal = +18 cm Gap." },
+        { term: "On / Off Control", cat: "brain", pron: "", def: "A simple all-or-nothing rule: run at 100% power until crossing the stop line, then turn the motor off.", ex: "Sprinting at full speed and only yelling STOP once your toes touch the line!" },
+        { term: "Open-Loop", cat: "brain", pron: "", def: "Sending a motor power guess without checking a sensor to see whether the wheel actually spun at the speed you wanted.", ex: "Tossing a paper airplane with your eyes closed." },
+        { term: "Closed-Loop (Feedback)", cat: "brain", pron: "", def: "A continuous <strong>sense → think → push → check again</strong> loop so the robot notices slowdowns and automatically adjusts.", ex: "Steering a bike with your eyes open." },
+        { term: "Windup & Anti-Windup", cat: "brain", pron: "", def: "<strong>Windup</strong> happens when <strong>I</strong> keeps piling up way too much stored push while stuck. <strong>Anti-Windup</strong> puts a smart limit on I so it won't overshoot.", ex: "Remembering not to keep slamming the gas pedal after you finally unstick from mud." },
+        { term: "Overshoot", cat: "brain", pron: "", def: "Sliding or zooming past the 12 cm goal line because the robot carried too much speed or leftover push.", ex: "Running three steps past the finish line." },
+        { term: "Oscillation (\"Wiggles\")", cat: "brain", pron: "oss-ih-LAY-shun", def: "Passing the stop line, backing up too far, going forward again — wiggling back and forth around the goal instead of settling still.", ex: "Try Too Much I mode in Tab 1 to watch the robot wiggle!" },
+
+        { term: "Friction", cat: "physics", pron: "", def: "A rubbing force between surfaces (tires on carpet, gears inside a motor) that resists motion and steals energy.", ex: "Why sliding in sneakers on carpet stops fast, while socks on tile glide!" },
+        { term: "Stiction", cat: "physics", pron: "STIK-shun", def: "Short for <strong>static friction</strong>: the extra-sticky grip you have to break just to get a stopped wheel moving from 0 RPM.", ex: "Moving a heavy couch is hardest on the very first shove." },
+        { term: "Threshold", cat: "physics", pron: "THRESH-hold", def: "The minimum push needed before anything moves at all. Our real VEX motor needed about <strong>18% power</strong> just to break stiction.", ex: "Tipping a seesaw slightly until it finally tilts." },
+        { term: "Momentum", cat: "physics", pron: "moh-MEN-tum", def: "\"Keep-going-ness\"! Moving things want to keep moving. Heavier or faster robots pack more momentum and take more room to brake.", ex: "A full shopping cart takes longer to stop than an empty one." },
+        { term: "Mass", cat: "physics", pron: "", def: "How much \"stuff\" makes up a robot (measured in kilograms like <strong>1.5 kg</strong>). Higher mass takes more force to speed up or slow down.", ex: "Heavy preset (3.0 kg) needs 54 cm to slow down smoothly!" },
+        { term: "Coast", cat: "physics", pron: "", def: "Rolling forward on leftover momentum after shutting off motor power.", ex: "Lifting your feet off your bike pedals and gliding down the street." },
+        { term: "Drag", cat: "physics", pron: "", def: "An extra pull or rub slowing a wheel down while moving.", ex: "Hold the <strong>Sticky Finger Drag</strong> button in Tab 1 to add +28% friction drag!" },
+        { term: "Stall", cat: "physics", pron: "", def: "When the motor receives power and tries to turn, yet friction or a jam locks the wheel at <strong>0 RPM</strong>.", ex: "Our real VEX motor stalled at 165 mm before we added I!" },
+        { term: "Torque", cat: "physics", pron: "tork", def: "Twisting muscle! How strongly a motor can twist a wheel or axle. Setting <span class='code-chip'>set_max_torque(100%)</span> gives full twisting strength.", ex: "Opening a tight pickle jar lid takes high torque." },
+        { term: "Velocity", cat: "physics", pron: "veh-LOSS-ih-tee", def: "Speed plus direction: <strong>+50 RPM</strong> spins the wheel forward; <strong>−50 RPM</strong> spins backward.", ex: "Going 20 mph North vs 20 mph South." },
+
+        { term: "cm (Centimeter)", cat: "units", pron: "SEN-tih-mee-ter", def: "A metric ruler unit about the width of a pinky fingernail (<strong>100 cm = 1 meter</strong>). Our goal stop line sits at <strong>12 cm</strong> (~5 inches).", ex: "The classroom track starts at 60 cm and stops at 12 cm." },
+        { term: "mm (Millimeter)", cat: "units", pron: "MIL-ih-mee-ter", def: "A tiny metric unit about as thick as a credit card or dime. <strong>10 mm = 1 cm</strong>, so our 12 cm stop line is <strong>120 mm</strong> in code!", ex: "Real robot telemetry prints distances in millimeters (mm)." },
+        { term: "RPM (Rotations Per Minute)", cat: "units", pron: "", def: "How many full spins a wheel makes in 60 seconds. <strong>105 RPM</strong> = max cruise; <strong>12 RPM</strong> = slow creep; <strong>0 RPM</strong> = stopped.", ex: "About two wheel turns every second at 105 RPM." },
+        { term: "Degrees (°)", cat: "units", pron: "", def: "A unit measuring angles or how far a wheel turned. One full spin = <strong>360°</strong>; half a spin = <strong>180°</strong>. Our closed-loop brake stopped in only <strong>4.5°</strong>!", ex: "Rotating from 12 o'clock to 3 o'clock on a clock face is 90°." },
+        { term: "Percent (%)", cat: "units", pron: "", def: "Parts out of 100. <strong>100%</strong> is full motor push; <strong>18%</strong> sticky friction means 18 parts out of 100 are spent just unsticking the gears.", ex: "Check the Brain Power Meter in Tab 1 to see P% + I%." },
+
+        { term: "Brain (VEX IQ 2nd Gen)", cat: "hardware", pron: "", def: "The grey robot computer box with a color screen, buttons, battery, and 12 numbered Smart Ports that runs your Python code.", ex: "Think of it as the robot's head and battery backpack." },
+        { term: "Smart Port (Port 1, Port 8)", cat: "hardware", pron: "", def: "Numbered cable sockets on the VEX IQ Brain. Our test rig plugs the wheel motor into <strong>Port 1</strong> and the Distance Sensor into <strong>Port 8</strong>.", ex: "Just like USB ports on a laptop, each number connects one device." },
+        { term: "Smart Motor & Encoder", cat: "hardware", pron: "", def: "A motor with a built-in spin sensor (called an <strong>encoder</strong>) inside it that measures exact RPM and degrees turned.", ex: "That encoder is how the Brain caught the 165 mm stall!" },
+        { term: "Omni-Wheel", cat: "hardware", pron: "OM-nee wheel", def: "A special robotics wheel lined with tiny sideways rollers around the edge so robots slide smoothly sideways when turning.", ex: "Look closely at the bench robot photo — the Port 1 motor spins an omni-wheel!" },
+        { term: "Distance Sensor", cat: "hardware", pron: "", def: "A square VEX eye that sends a harmless invisible laser beam and times its bounce back to measure how far an object is in mm/cm.", ex: "Wave your hand or a book in front of Port 8 during the live demo!" },
+        { term: "Telemetry", cat: "hardware", pron: "teh-LEM-eh-tree", def: "Live measurements (distance, target speed, actual wheel RPM, motor amps) streamed from the Brain over USB so engineers can debug.", ex: "./vex monitor records 20 telemetry columns into a spreadsheet!" },
+        { term: "Preset", cat: "hardware", pron: "", def: "A saved bundle of robot weight and floor grip settings (<strong>Normal</strong>, <strong>Heavy</strong>, <strong>Slippery</strong>, <strong>Light</strong>) you can switch with one click or Brain button.", ex: "Heavy preset (3.0 kg) shifts the Slow @ marker way back to 53.8 cm." },
+        { term: "VEXos & Program Slots", cat: "hardware", pron: "VEX-O-S", def: "<strong>VEXos</strong> is the Brain's built-in operating system (firmware). <strong>Slots 1–8</strong> are the 8 saved spots for programs (our PI controller lives in <strong>Slot 3</strong>).", ex: "Like choosing app #3 on your tablet's home screen." }
+      ];
+
+      const glossaryGrid = document.getElementById("glossaryGrid");
+      const glossarySearch = document.getElementById("glossarySearch");
+      const glossaryEmpty = document.getElementById("glossaryEmpty");
+      const glossaryCountBadge = document.getElementById("glossaryCountBadge");
+      let activeGlossCat = "all";
+
+      function renderGlossary() {
+        if (!glossaryGrid) return;
+        const q = (glossarySearch ? glossarySearch.value : "").trim().toLowerCase();
+        const matches = GLOSSARY_FULL.filter((entry) => {
+          const catOk = activeGlossCat === "all" || entry.cat === activeGlossCat;
+          if (!catOk) return false;
+          if (!q) return true;
+          const haystack = `${entry.term} ${entry.pron} ${entry.def} ${entry.ex} ${GLOSSARY_CATEGORIES[entry.cat].label}`.toLowerCase();
+          return haystack.includes(q);
+        });
+
+        glossaryGrid.innerHTML = "";
+        matches.forEach((entry) => {
+          const catInfo = GLOSSARY_CATEGORIES[entry.cat];
+          const card = document.createElement("div");
+          card.className = "glossary-item";
+          const pronHtml = entry.pron ? ` <span class="pronounce">(${entry.pron})</span>` : "";
+          card.innerHTML =
+            `<div class="glossary-item-head">` +
+              `<span class="glossary-term">${entry.term}${pronHtml}</span>` +
+              `<span class="cat-tag ${catInfo.cls}">${catInfo.label}</span>` +
+            `</div>` +
+            `<p class="glossary-body">${entry.def}</p>` +
+            `<p class="glossary-ex">Example: ${entry.ex}</p>`;
+          glossaryGrid.appendChild(card);
+        });
+
+        if (glossaryCountBadge) {
+          glossaryCountBadge.textContent = `${matches.length} / ${GLOSSARY_FULL.length} words`;
+        }
+        if (glossaryEmpty) {
+          glossaryEmpty.style.display = matches.length === 0 ? "block" : "none";
+        }
+      }
+
+      if (glossarySearch) {
+        glossarySearch.addEventListener("input", renderGlossary);
+      }
+      document.querySelectorAll("#glossaryCatBtns .pill-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeGlossCat = btn.dataset.cat;
+          document.querySelectorAll("#glossaryCatBtns .pill-btn").forEach((b) => {
+            b.classList.toggle("active", b === btn);
+          });
+          renderGlossary();
+        });
+      });
+      renderGlossary();
 
       /* ---------------- MAIN ANIMATION LOOP ---------------- */
       selectMode("pi");

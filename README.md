@@ -12,6 +12,7 @@ Includes:
 2. **Real Robot Data:** Before/after telemetry charts comparing Open-Loop P Only vs. Closed-Loop P + I captured over USB from the Port 1 Smart Motor and Port 8 Distance Sensor.
 3. **50-Minute Lesson Plan + Exit Ticket:** Printable Vocabulary Cheat Sheet, teacher pacing guide, classroom unplugged activity, click-to-reveal predictions, interactive Gap calculator, and print view.
 4. **4th-Grade Quiz & Missions:** 6 multiple-choice questions (testing P, I, Gap math, friction, and windup) and 3 simulator missions.
+5. **Kid-Friendly Glossary (36 Terms):** Searchable, categorized A–Z guide explaining robotics, physics, units (`cm`, `mm`, `RPM`, `degrees`, `%`), and VEX IQ hardware terms with pronunciation hints and analogies.
 
 ## Bench Wiring
 
