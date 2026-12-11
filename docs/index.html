@@ -342,12 +342,9 @@
 
     .meter-readout {
       margin-top: 5px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-family: var(--vx-mono);
       color: var(--vx-muted-fg);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .meter-readout strong {
@@ -363,10 +360,128 @@
 
     .slider-row {
       display: grid;
-      grid-template-columns: 118px minmax(0, 1fr) 48px;
+      grid-template-columns: 146px minmax(0, 1fr) 44px;
       align-items: center;
       gap: 8px;
       font-size: 12px;
+    }
+
+    /* What is PI + Jargon Decoder */
+    .pi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .pi-card {
+      background: var(--vx-secondary);
+      border: 1px solid var(--vx-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+    }
+
+    .pi-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .pi-letter {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      font-family: var(--vx-mono);
+      flex-shrink: 0;
+    }
+
+    .pi-letter.p {
+      background: var(--vx-primary);
+      color: var(--vx-primary-fg);
+    }
+
+    .pi-letter.i {
+      background: var(--vx-helper);
+      color: #ffffff;
+    }
+
+    .pronounce {
+      font-size: 11px;
+      font-family: var(--vx-mono);
+      color: var(--vx-muted-fg);
+      font-weight: 500;
+    }
+
+    .pi-card p {
+      margin: 0;
+      color: var(--vx-muted-fg);
+      line-height: 1.4;
+    }
+
+    .pi-card p strong {
+      color: var(--vx-fg);
+    }
+
+    .glossary-wrap {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--vx-border);
+    }
+
+    .glossary-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--vx-muted-fg);
+      margin-bottom: 6px;
+    }
+
+    .gloss-btn {
+      appearance: none;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--vx-border);
+      background: var(--vx-secondary);
+      color: var(--vx-fg);
+      cursor: pointer;
+    }
+
+    .gloss-btn:hover {
+      border-color: var(--vx-primary);
+    }
+
+    .gloss-btn.active {
+      background: var(--vx-primary);
+      color: var(--vx-primary-fg);
+      border-color: var(--vx-primary);
+    }
+
+    .gloss-def {
+      margin-top: 7px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--vx-secondary);
+      border-left: 3px solid var(--vx-primary);
+      font-size: 12.5px;
+      color: var(--vx-fg);
+    }
+
+    .vocab-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
     }
 
     .slider-row label {
@@ -563,11 +678,11 @@
 
     @media (max-width: 640px) {
       .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .two-col, .cards-2x2, .calc-grid, .whatif-grid, .quiz-opts {
+      .two-col, .cards-2x2, .calc-grid, .whatif-grid, .quiz-opts, .pi-grid, .vocab-grid {
         grid-template-columns: minmax(0, 1fr);
       }
       .slider-row {
-        grid-template-columns: 100px minmax(0, 1fr) 44px;
+        grid-template-columns: 126px minmax(0, 1fr) 42px;
       }
     }
 
@@ -610,12 +725,47 @@
     <!-- TAB 1: INTERACTIVE SIMULATOR -->
     <section id="panel-lab" class="tab-panel active" role="tabpanel">
       <div class="box">
+        <h2 class="section-title">What Does "PI Control" Mean?</h2>
+        <div class="pi-grid">
+          <div class="pi-card">
+            <div class="pi-head">
+              <span class="pi-letter p">P</span>
+              <strong>Proportional</strong>
+              <span class="pronounce">(pro-POR-shun-ul)</span>
+            </div>
+            <p><strong>"Push matches how far you have left right now."</strong> Big gap → big push; tiny gap → tiny push. <em>(Like easing off your bike pedals as you roll up to a stop sign.)</em></p>
+          </div>
+          <div class="pi-card">
+            <div class="pi-head">
+              <span class="pi-letter i">I</span>
+              <strong>Integral</strong>
+              <span class="pronounce">(IN-teh-grul)</span>
+            </div>
+            <p><strong>"Adds up the gap over time (the robot's memory)."</strong> If sticky friction stalls the wheel short, <strong>I</strong> remembers every stuck moment and builds extra push until it moves! <em>(Like pushing a heavy box harder and harder when a light push won't budge it.)</em></p>
+          </div>
+        </div>
+        <div class="glossary-wrap">
+          <div class="glossary-label">Tap any robot word to decode it:</div>
+          <div class="btn-group" id="glossBtns" aria-label="Robot word decoder">
+            <button type="button" class="gloss-btn" data-term="pi">PI Control</button>
+            <button type="button" class="gloss-btn" data-term="gap">Gap (Error)</button>
+            <button type="button" class="gloss-btn active" data-term="rpm">RPM</button>
+            <button type="button" class="gloss-btn" data-term="friction">Friction</button>
+            <button type="button" class="gloss-btn" data-term="windup">Overshoot &amp; Windup</button>
+            <button type="button" class="gloss-btn" data-term="closed">Closed-Loop</button>
+            <button type="button" class="gloss-btn" data-term="telemetry">Telemetry</button>
+          </div>
+          <div id="glossDef" class="gloss-def"></div>
+        </div>
+      </div>
+
+      <div class="box">
         <div class="row-between">
           <div class="btn-group" id="modeBtns" aria-label="Controller modes">
             <button type="button" class="pill-btn" data-mode="onoff">On / Off</button>
-            <button type="button" class="pill-btn" data-mode="p">P Only (Gap Push)</button>
-            <button type="button" class="pill-btn active" data-mode="pi">Smooth PI (Gap + Memory)</button>
-            <button type="button" class="pill-btn" data-mode="toomuchi">Too Much I</button>
+            <button type="button" class="pill-btn" data-mode="p">P Only (Proportional)</button>
+            <button type="button" class="pill-btn active" data-mode="pi">P + I (Smooth Team)</button>
+            <button type="button" class="pill-btn" data-mode="toomuchi">Too Much I (Windup!)</button>
           </div>
           <span id="stateBadge" class="status-badge info">READY</span>
         </div>
@@ -646,11 +796,11 @@
             <div class="stat-val">12.0 cm</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-label">Gap (Actual − Goal)</div>
+            <div class="stat-label">Gap / Error (Left)</div>
             <div class="stat-val" id="statGap">+48.0 cm</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-label">Target / Actual RPM</div>
+            <div class="stat-label">Speed (Target / Real RPM)</div>
             <div class="stat-val" id="statRpm">0 / 0</div>
           </div>
         </div>
@@ -659,10 +809,10 @@
       <div class="two-col">
         <div class="box">
           <div class="row-between" style="margin-bottom: 4px;">
-            <h2 class="section-title" style="margin:0;">Target vs Actual Wheel Speed</h2>
+            <h2 class="section-title" style="margin:0;">Wheel Speed (RPM = Spins/Min)</h2>
             <div class="legend-row" style="margin:0;">
               <span class="legend-item"><span class="swatch" style="background:var(--vx-primary);"></span>Target RPM</span>
-              <span class="legend-item"><span class="swatch" style="background:var(--vx-success);"></span>Actual RPM</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-success);"></span>Real Wheel RPM</span>
             </div>
           </div>
           <canvas id="chartCanvas" class="chart-canvas"></canvas>
@@ -672,13 +822,13 @@
           <div class="row-between" style="margin-bottom:6px;">
             <h2 class="section-title" style="margin:0;">Inside the Robot's Brain</h2>
             <div class="legend-row" style="margin:0;">
-              <span class="legend-item"><span class="swatch" style="background:var(--vx-primary);"></span>P</span>
-              <span class="legend-item"><span class="swatch" style="background:var(--vx-helper);"></span>I</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-primary);"></span>P (Proportional)</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--vx-helper);"></span>I (Integral)</span>
               <span class="legend-item"><span class="swatch" style="background:var(--vx-destructive);"></span>Friction</span>
             </div>
           </div>
           <div class="brain-meter-wrap">
-            <div class="meter-track" title="Blue = P push, Purple = I memory helper, Red line = Sticky Friction needed to roll">
+            <div class="meter-track" title="Blue = P (Proportional), Purple = I (Integral), Red line = Sticky Friction needed to roll">
               <div id="meterP" class="meter-p" style="width:0%"></div>
               <div id="meterI" class="meter-i" style="width:0%"></div>
               <div id="frictionLine" class="friction-line" style="left:18%"></div>
@@ -695,17 +845,17 @@
 
           <div class="slider-list">
             <div class="slider-row">
-              <label for="kpSlider">P — Gap Push</label>
+              <label for="kpSlider">P · Proportional</label>
               <input id="kpSlider" type="range" min="0.1" max="2.5" step="0.05" value="0.65" />
               <span id="kpVal" class="slider-num">0.65</span>
             </div>
             <div class="slider-row">
-              <label for="kiSlider">I — Memory Helper</label>
+              <label for="kiSlider">I · Integral</label>
               <input id="kiSlider" type="range" min="0" max="4.0" step="0.1" value="1.2" />
               <span id="kiVal" class="slider-num">1.2</span>
             </div>
             <div class="slider-row">
-              <label for="fricSlider">Sticky Friction</label>
+              <label for="fricSlider">Friction (Sticky)</label>
               <input id="fricSlider" type="range" min="6" max="35" step="1" value="18" />
               <span id="fricVal" class="slider-num">18%</span>
             </div>
@@ -720,11 +870,11 @@
         <div class="row-between" style="margin-bottom: 10px;">
           <div>
             <h2 class="section-title" style="margin:0;">Real VEX IQ (2nd Gen) Brain Telemetry</h2>
-            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Captured straight from Port 1 Smart Motor + Port 8 Distance Sensor on USB (<span class="code-chip">src/approach.py</span>)</div>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);"><strong>Telemetry</strong> = live sensor &amp; wheel numbers streamed from the Brain over USB (<span class="code-chip">src/approach.py</span>). <strong>Open-Loop</strong> pushes blindly without checking real speed; <strong>Closed-Loop P + I</strong> watches wheel <strong>RPM</strong> (spins/min) and lets <strong>Integral (I)</strong> boost power past sticky friction.</div>
           </div>
           <div class="btn-group" id="realToggleBtns">
-            <button type="button" class="pill-btn active" data-real="before">Before: P-Only Sweep</button>
-            <button type="button" class="pill-btn" data-real="after">After: Closed-Loop PI</button>
+            <button type="button" class="pill-btn active" data-real="before">Before: Open-Loop P Only</button>
+            <button type="button" class="pill-btn" data-real="after">After: Closed-Loop P + I</button>
           </div>
         </div>
         <canvas id="realDataCanvas" class="real-canvas"></canvas>
@@ -734,15 +884,15 @@
       <div class="cards-2x2">
         <div class="info-card">
           <h3>Mystery 1: Stalled at 165 mm!</h3>
-          <p>In the first hand sweep, the Brain asked for <span class="code-chip">20 RPM</span> at <span class="code-chip">165 mm</span>, yet the wheel read <span class="code-chip">0 RPM</span>. Why? Internal motor gears need ~<span class="code-chip">18%</span> power just to unstick!</p>
+          <p>In the first hand sweep, the Brain asked for <span class="code-chip">20 RPM</span> (wheel spins per minute) at <span class="code-chip">165 mm</span>, yet the wheel read <span class="code-chip">0 RPM</span>. Why? <strong>Stiction</strong> (starting friction in the gears) needs ~<span class="code-chip">18%</span> power just to unstick!</p>
         </div>
         <div class="info-card">
-          <h3>Mystery 2: Closed-Loop PI Creep</h3>
-          <p>Adding the <strong>I (Memory Helper)</strong> kept even a gentle <span class="code-chip">12 RPM</span> creep rolling cleanly (<span class="code-chip">15.6–18.9 RPM</span>), and <span class="code-chip">0 RPM</span> braked to a halt in just <span class="code-chip">4.5°</span>.</p>
+          <h3>Mystery 2: Closed-Loop P + I Creep</h3>
+          <p>Adding <strong>I (Integral — Memory Helper)</strong> kept even a gentle <span class="code-chip">12 RPM</span> creep rolling cleanly (<span class="code-chip">15.6–18.9 RPM</span>), and <span class="code-chip">0 RPM</span> braked to a halt in just <span class="code-chip">4.5°</span>.</p>
         </div>
         <div class="info-card">
           <h3>Mystery 3: VEXos Torque Quirk</h3>
-          <p>Calling <span class="code-chip">spin()</span> alone left the motor at <span class="code-chip">0 RPM</span> on VEXos 1.0.6.0. Telemetry proved we must pair <span class="code-chip">set_max_torque(100, PERCENT)</span> + <span class="code-chip">set_velocity</span> + <span class="code-chip">spin</span>.</p>
+          <p>Calling <span class="code-chip">spin()</span> alone left the motor at <span class="code-chip">0 RPM</span> on VEXos 1.0.6.0. Telemetry proved we must pair <span class="code-chip">set_max_torque(100, PERCENT)</span> (motor muscle limit) + <span class="code-chip">set_velocity</span> + <span class="code-chip">spin</span>.</p>
         </div>
         <div class="info-card">
           <h3>Bench Wiring Diagram</h3>
@@ -766,10 +916,22 @@
     <!-- TAB 3: TEACHER LESSON PLAN -->
     <section id="panel-lesson" class="tab-panel" role="tabpanel">
       <div class="box">
+        <h2 class="section-title">Vocabulary Cheat Sheet ("Say It Like a Robot Engineer")</h2>
+        <div class="vocab-grid">
+          <div class="pi-card"><strong>P — Proportional</strong> (<em>pro-POR-shun-ul</em>)<p>Push matches the <strong>size of the Gap right now</strong>. Far away = fast; close = slow.</p></div>
+          <div class="pi-card"><strong>I — Integral</strong> (<em>IN-teh-grul</em>)<p>The robot's <strong>Memory Helper</strong>: adds up past gaps over time to push past friction.</p></div>
+          <div class="pi-card"><strong>Gap / Error</strong><p><span class="code-chip">Actual − Stop Goal</span>. How far is left to go (not a mistake!).</p></div>
+          <div class="pi-card"><strong>RPM</strong> (<em>Rotations Per Minute</em>)<p>How many full circles the wheel spins in 60 seconds (<span class="code-chip">0</span> = stopped, <span class="code-chip">105</span> = fast).</p></div>
+          <div class="pi-card"><strong>Friction &amp; Stiction</strong><p>"Sticky shoes" that resist rolling. Power must beat friction to start moving.</p></div>
+          <div class="pi-card"><strong>Closed-Loop &amp; Telemetry</strong><p>Robot checks live wheel <strong>telemetry</strong> (measurements) to adjust speed automatically.</p></div>
+        </div>
+      </div>
+
+      <div class="box">
         <div class="row-between">
           <div>
             <h2 class="section-title" style="margin:0;">Interactive "Be the Brain" Gap Calculator</h2>
-            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Drag where the robot is right now to see what the 4th-grade robot brain computes.</div>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Drag where the robot is right now to see how <strong>P (Proportional)</strong> computes power from the <strong>Gap (Error)</strong>.</div>
           </div>
           <button type="button" class="action-btn no-print" onclick="window.print()">Print Lesson + Exit Ticket</button>
         </div>
@@ -780,11 +942,11 @@
         </div>
         <div class="calc-grid">
           <div class="stat-cell">
-            <div class="stat-label">Gap (Actual − 12 cm Goal)</div>
+            <div class="stat-label">Gap / Error (Actual − 12 cm)</div>
             <div class="stat-val" id="calcGap">+12 cm away</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-label">P Push (Gap × 2%)</div>
+            <div class="stat-label">P · Proportional (Gap × 2%)</div>
             <div class="stat-val" id="calcP">24% power</div>
           </div>
           <div class="stat-cell">
@@ -796,27 +958,27 @@
 
       <div class="cards-2x2">
         <div class="lesson-step">
-          <div class="lesson-step-head"><strong>1. Hook: Hallway Stop Line</strong><span class="time-tag">5 min</span></div>
-          <p style="margin:0;font-size:13px;color:var(--vx-muted-fg);">Walk fast toward a piece of tape without crossing it. Ask: <em>"When do you start slowing down on carpet vs slippery socks vs carrying a heavy backpack?"</em> Connect straight to distance, mass, and friction.</p>
+          <div class="lesson-step-head"><strong>1. Hook: Meet P &amp; I + Stop Line</strong><span class="time-tag">5 min</span></div>
+          <p style="margin:0;font-size:13px;color:var(--vx-muted-fg);">Teach the two big words right away: <strong>P (Proportional)</strong> = "step size matches distance left" and <strong>I (Integral)</strong> = "memory helper that remembers getting stuck." Walk toward a floor tape line on socks vs sneakers vs carrying books!</p>
         </div>
         <div class="lesson-step">
           <div class="lesson-step-head"><strong>2. Unplugged: Be the Robot</strong><span class="time-tag">10 min</span></div>
           <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--vx-muted-fg);">
-            <li><strong>On/Off:</strong> Full speed until toe touches tape -> steps past!</li>
-            <li><strong>P-Only:</strong> Big steps far away, tiny steps close -> sticky floor stops short!</li>
-            <li><strong>Smooth PI:</strong> Partner "Memory Helper" taps shoulder each stuck second to boost step!</li>
+            <li><strong>On/Off:</strong> Full speed until toe touches tape → steps past!</li>
+            <li><strong>P Only (Proportional):</strong> Steps match Gap → sticky floor stalls you short!</li>
+            <li><strong>P + I (Smooth Team):</strong> Partner "<strong>I · Integral</strong>" taps your shoulder each stuck second to add push!</li>
           </ul>
         </div>
         <div class="lesson-step">
           <div class="lesson-step-head"><strong>3. Live VEX IQ Robot Demo</strong><span class="time-tag">15 min</span></div>
-          <p style="margin:0;font-size:13px;color:var(--vx-muted-fg);">Run <span class="code-chip">./vex run src/approach.py --slot 3</span>. Slide a book toward the <strong>Port 8 Distance Sensor</strong> and gently pinch the <strong>Port 1 wheel</strong>—students see the wheel stay stubbornly spinning to keep up!</p>
+          <p style="margin:0;font-size:13px;color:var(--vx-muted-fg);">Run <span class="code-chip">./vex run src/approach.py --slot 3</span>. Slide a book toward the <strong>Port 8 Distance Sensor</strong> and gently pinch the <strong>Port 1 wheel</strong>—watch live USB <strong>telemetry</strong> show <strong>I</strong> boosting power so RPM stays steady!</p>
         </div>
         <div class="lesson-step">
           <div class="lesson-step-head"><strong>4. Exit Ticket (Write or Share)</strong><span class="time-tag">5 min</span></div>
           <ol style="margin:0;padding-left:18px;font-size:12.5px;color:var(--vx-muted-fg);">
-            <li>How does a robot find its <strong>Gap</strong>? (Actual − Stop Line)</li>
-            <li>Why can <strong>P Only</strong> get stuck right before the line?</li>
-            <li>What job does the <strong>I Memory Helper</strong> do?</li>
+            <li>What do <strong>P (Proportional)</strong> and <strong>I (Integral)</strong> stand for in your own words?</li>
+            <li>How does a robot find its <strong>Gap (Error)</strong>? (<span class="code-chip">Actual − Stop Line</span>)</li>
+            <li>Why does <strong>P Only</strong> sometimes stall short of the line, and how does <strong>I</strong> rescue it?</li>
           </ol>
         </div>
       </div>
@@ -827,17 +989,17 @@
           <div class="whatif-card">
             <div><strong>Question A:</strong> What happens if a Heavy robot on a slippery gym floor uses <em>On / Off</em> mode?</div>
             <button type="button" class="pill-btn whatif-btn no-print">Reveal Answer</button>
-            <div class="whatif-ans">It slams brakes at 12 cm, slides across the line, and bumps the wall! Heavy or slippery robots must slow down early.</div>
+            <div class="whatif-ans">It slams brakes at 12 cm, slides across the line (overshoot!), and bumps the wall. Heavy or slippery robots must start slowing early.</div>
           </div>
           <div class="whatif-card">
-            <div><strong>Question B:</strong> Why did our real VEX wheel stop at 16.5 cm when P asked for slow speed?</div>
+            <div><strong>Question B:</strong> Why did our real VEX wheel stop at 16.5 cm when P (Proportional) asked for slow speed?</div>
             <button type="button" class="pill-btn whatif-btn no-print">Reveal Answer</button>
-            <div class="whatif-ans">Small Gap gave a small P push—smaller than the motor's 18% "sticky friction" threshold!</div>
+            <div class="whatif-ans">A tiny Gap gave a tiny P push—smaller than the motor's 18% sticky friction threshold!</div>
           </div>
           <div class="whatif-card">
-            <div><strong>Question C:</strong> What if we let the Memory Helper (<strong>I</strong>) count super fast and never turn off?</div>
+            <div><strong>Question C:</strong> What if we let <strong>I (Integral)</strong> build up super fast and never reset ("windup")?</div>
             <button type="button" class="pill-btn whatif-btn no-print">Reveal Answer</button>
-            <div class="whatif-ans">Leftover I keeps pushing after reaching 12 cm, causing overshoot and robot wiggles!</div>
+            <div class="whatif-ans">Leftover I keeps shoving after reaching 12 cm, causing overshoot and robot wiggles!</div>
           </div>
         </div>
       </div>
@@ -848,10 +1010,10 @@
       <div class="box">
         <div class="row-between">
           <div>
-            <h2 class="section-title" style="margin:0;">4th-Grade Check-Up & Lab Missions</h2>
-            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Test your PI robot brain, then complete all 3 simulator challenges!</div>
+            <h2 class="section-title" style="margin:0;">4th-Grade Check-Up &amp; Lab Missions</h2>
+            <div style="font-size:12.5px;color:var(--vx-muted-fg);">Test your <strong>Proportional (P)</strong> + <strong>Integral (I)</strong> robot brain, then beat all 3 challenges!</div>
           </div>
-          <span id="quizScoreBadge" class="status-badge info">Score: 0 / 5</span>
+          <span id="quizScoreBadge" class="status-badge info">Score: 0 / 6</span>
         </div>
       </div>
 
@@ -860,8 +1022,8 @@
       <div class="box">
         <h2 class="section-title">3 Simulator Missions (Try in Tab 1!)</h2>
         <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 1 (Crash Test):</strong> Switch to <em>On / Off</em> + <em>Slippery</em> preset. Watch the robot skid past the green 12 cm line!</span></label>
-        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 2 (Sticky Finger Battle):</strong> Compare <em>P Only</em> vs <em>Smooth PI</em> while holding <strong>Sticky Finger Drag</strong>. Watch the purple <strong>I</strong> bar cross the red friction line!</span></label>
-        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 3 (Tame the Wiggles):</strong> Pick <em>Too Much I</em>, see it overshoot, then pull the <strong>I — Memory Helper</strong> slider down to <span class="code-chip">1.2</span> until it stops cleanly!</span></label>
+        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 2 (Beat Sticky Friction):</strong> Compare <em>P Only (Proportional)</em> vs <em>P + I (Smooth Team)</em> while holding <strong>Sticky Finger Drag</strong>. Watch the purple <strong>I (Integral)</strong> bar cross the red friction line!</span></label>
+        <label class="mission-item"><input type="checkbox" /> <span><strong>Mission 3 (Stop Windup Wiggles):</strong> Pick <em>Too Much I (Windup!)</em>, watch it overshoot, then pull the <strong>I · Integral</strong> slider down to <span class="code-chip">1.2</span> until it stops smoothly!</span></label>
       </div>
     </section>
   </div>
@@ -949,6 +1111,30 @@
         });
       });
 
+      /* ---------------- JARGON DECODER ---------------- */
+      const GLOSSARY = {
+        pi: "<strong>PI Control (Proportional + Integral):</strong> Two teammates inside the robot's brain. <strong>P</strong> pushes softly as you near the line, and <strong>I</strong> rescues the wheel if friction stalls it short.",
+        gap: "<strong>Gap / Error (Actual − 12 cm Goal):</strong> How much distance is left before the stop line. Engineers call this the <em>Error</em> — not a mistake, just how far is left to close!",
+        rpm: "<strong>RPM (Rotations Per Minute):</strong> How many full turns the wheel makes in 1 minute. <strong>105 RPM</strong> = fast cruise, <strong>12 RPM</strong> = gentle creep, <strong>0 RPM</strong> = stopped.",
+        friction: "<strong>Friction ('Sticky Shoes'):</strong> Rub inside the gears and on the floor trying to stop movement. Motor power (P + I) must climb past the red friction line to roll!",
+        windup: "<strong>Windup &amp; Overshoot:</strong> <em>Windup</em> happens when <strong>I (Integral)</strong> saves up way too much push while stuck. <em>Overshoot</em> is sliding right past the 12 cm goal because of it!",
+        closed: "<strong>Closed-Loop vs Open-Loop:</strong> <em>Open-Loop</em> sets power blindly and hopes the wheel spins. <em>Closed-Loop</em> watches real wheel speed and adjusts automatically!",
+        telemetry: "<strong>Telemetry (Brain Numbers):</strong> Live measurements (distance, target RPM, real wheel RPM) sent from the VEX IQ Brain over USB so engineers can spot bugs."
+      };
+
+      const glossDefEl = document.getElementById("glossDef");
+      function selectGlossTerm(term) {
+        if (!glossDefEl || !GLOSSARY[term]) return;
+        glossDefEl.innerHTML = GLOSSARY[term];
+        document.querySelectorAll("#glossBtns .gloss-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.term === term);
+        });
+      }
+      document.querySelectorAll("#glossBtns .gloss-btn").forEach((b) => {
+        b.addEventListener("click", () => selectGlossTerm(b.dataset.term));
+      });
+      selectGlossTerm("rpm");
+
       /* ---------------- SIMULATOR STATE ---------------- */
       const STOP_CM = 12.0;
       const START_CM = 60.0;
@@ -965,19 +1151,19 @@
       const MODES = {
         onoff: {
           kp: 1.2, ki: 0.0, antiWindup: true,
-          desc: "<strong>On / Off:</strong> Full speed until hitting 12 cm, then cuts motor! Real mass makes the robot coast right over the line."
+          desc: "<strong>On / Off:</strong> Full speed until crossing 12 cm, then cuts power! Momentum makes the robot coast right over the stop line (<strong>overshoot</strong>)."
         },
         p: {
           kp: 0.45, ki: 0.0, antiWindup: true,
-          desc: "<strong>P Only (Gap Push):</strong> Slows down nicely as Gap shrinks—but when P gets weaker than Sticky Friction, the wheel stalls short!"
+          desc: "<strong>P Only (Proportional):</strong> Push shrinks in proportion to the remaining Gap—so close to the goal, P gets weaker than sticky <strong>Friction</strong> and stalls short!"
         },
         pi: {
           kp: 0.65, ki: 1.2, antiWindup: true,
-          desc: "<strong>Smooth PI (Gap + Memory):</strong> When friction slows the wheel, <strong>I</strong> builds up gently until it rolls right onto the 12 cm goal!"
+          desc: "<strong>P + I (Smooth Team):</strong> <strong>P (Proportional)</strong> slows smoothly, while <strong>I (Integral)</strong> remembers any stall time and boosts power until rolling onto 12 cm!"
         },
         toomuchi: {
           kp: 0.95, ki: 3.6, antiWindup: false,
-          desc: "<strong>Too Much I:</strong> The Memory Helper grows huge and keeps shoving after crossing 12 cm—making the robot overshoot and wiggle!"
+          desc: "<strong>Too Much I (Windup!):</strong> <strong>Integral (I)</strong> piles up way too fast without caps—after reaching 12 cm, leftover I keeps shoving, causing overshoot wiggles!"
         }
       };
 
@@ -1285,7 +1471,7 @@
         const signI = Math.round(sim.iPct);
         const beating = Math.abs(total) > effFric ? "Rolling!" : (gap <= 0.5 && Math.abs(sim.actualRpm) < 1 ? "Stopped" : "Stuck!");
         document.getElementById("meterReadout").innerHTML =
-          `P(${signP}%) + I(${signI}%) = <strong>${total}%</strong> vs <strong>${Math.round(effFric)}%</strong> fric · ${beating}`;
+          `P(${signP}%)+I(${signI}%)=<strong>${total}%</strong> vs <strong>${Math.round(effFric)}%</strong> friction · ${beating}`;
       }
 
       /* ---------------- CANVAS DRAWING ---------------- */
@@ -1756,34 +1942,40 @@
       /* ---------------- TAB 4: QUIZ ---------------- */
       const QUESTIONS = [
         {
-          q: "1. If our Stop Line Goal is 12 cm and the robot measures 30 cm away, what is the Gap?",
+          q: "1. What does the \"P\" in PI Control stand for?",
+          opts: ["Proportional — push matches the size of the gap right now", "Power Off — cut the motor immediately", "Permanent — stay at max speed forever", "Percent — always drive at 100%"],
+          ans: 0,
+          fb: "Yes! Proportional means your push changes in proportion to how far away the robot is right now."
+        },
+        {
+          q: "2. What does the \"I\" in PI Control stand for?",
+          opts: ["Instant — teleport straight to the wall", "Integral — adds up past gaps over time like a Memory Helper", "Input — only measure distance with a laser", "Ignore — skip friction completely"],
+          ans: 1,
+          fb: "Right! Integral adds up stuck time (memory) to build extra push when friction holds the wheel back."
+        },
+        {
+          q: "3. If our Stop Line Goal is 12 cm and the robot measures 30 cm away, what is the Gap (Error)?",
           opts: ["18 cm", "42 cm", "12 cm", "0 cm"],
           ans: 0,
           fb: "Yes! 30 cm − 12 cm = 18 cm left to travel before the stop line."
         },
         {
-          q: "2. What happens when 'P Only' gets very close to the line on a sticky floor?",
-          opts: ["It shoots past at max speed", "It stalls short because P gets too weak", "It turns backwards forever", "The sensor turns off"],
+          q: "4. What happens when \"P Only (Proportional)\" gets close to the line on a sticky floor?",
+          opts: ["It shoots past at max speed", "It stalls short because P gets weaker than friction", "It turns backwards forever", "The sensor turns off"],
           ans: 1,
           fb: "Bingo! Small gap gives a tiny P push that can't beat sticky friction."
         },
         {
-          q: "3. What is the job of 'I' (the Memory Helper)?",
-          opts: ["Measure distance with laser light", "Remember how long we stayed stuck and boost push", "Make the battery charge faster", "Make the wheels heavier"],
-          ans: 1,
-          fb: "Right! I remembers past gaps and builds up extra push until friction gives way."
-        },
-        {
-          q: "4. Why do Heavy or Slippery robots need an earlier 'Slow @' start line?",
+          q: "5. Why do Heavy or Slippery robots need an earlier \"Slow @\" start line?",
           opts: ["Heavy momentum or low grip takes longer to stop", "Heavy robots have smaller wheels", "Slippery floors block the sensor", "They run out of memory"],
           ans: 0,
           fb: "Spot on! Just like running on ice or carrying a heavy backpack."
         },
         {
-          q: "5. What happens if 'I' grows WAY too big without limits ('Too Much I')?",
-          opts: ["It stops 20 cm too early", "It overshoots and wiggles past the line", "It refuses to move at all", "Friction drops to zero"],
+          q: "6. What happens if \"I (Integral)\" builds too huge without limits (Windup)?",
+          opts: ["It stops 20 cm too early", "It overshoots past 12 cm and wiggles back and forth", "It refuses to move at all", "Friction drops to zero"],
           ans: 1,
-          fb: "You got it! Extra stored I keeps shoving after reaching 12 cm, causing robot wiggles."
+          fb: "You got it! Leftover I keeps shoving after reaching 12 cm, causing overshoot wiggles."
         }
       ];
 

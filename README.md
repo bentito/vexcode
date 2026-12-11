@@ -8,10 +8,10 @@ Python tooling, telemetry diagnostics, and a closed-loop **Feedforward + PI** pr
 - **Local / Repo File:** [`docs/index.html`](docs/index.html) (completely self-contained HTML/CSS/JS — works offline)
 
 Includes:
-1. **Robot Stop-Line Lab:** Interactive simulator comparing `On / Off`, `P Only (Gap Push)`, `Smooth PI (Gap + Memory)`, and `Too Much I`, with a **Hold: Sticky Finger Drag** button, live Target vs Actual RPM graph, brain power meter, and `Normal` / `Heavy` / `Slippery` / `Light` presets matching [`src/approach.py`](src/approach.py).
-2. **Real Robot Data:** Before/after charts built directly from live USB telemetry captured from the Port 1 Smart Motor and Port 8 Distance Sensor.
-3. **50-Minute Lesson Plan + Exit Ticket:** Teacher pacing guide, classroom unplugged activity, click-to-reveal predictions, interactive Gap calculator, and print view.
-4. **4th-Grade Quiz & Missions:** 5 multiple-choice questions and 3 simulator missions.
+1. **Robot Stop-Line Lab:** Plain-English **P (Proportional)** & **I (Integral)** cards, an interactive 7-term **Jargon Decoder** (`PI Control`, `Gap (Error)`, `RPM`, `Friction`, `Overshoot & Windup`, `Closed-Loop`, `Telemetry`), and a live simulator comparing `On / Off`, `P Only (Proportional)`, `P + I (Smooth Team)`, and `Too Much I (Windup!)` with **Hold: Sticky Finger Drag** and `Normal` / `Heavy` / `Slippery` / `Light` presets matching [`src/approach.py`](src/approach.py).
+2. **Real Robot Data:** Before/after telemetry charts comparing Open-Loop P Only vs. Closed-Loop P + I captured over USB from the Port 1 Smart Motor and Port 8 Distance Sensor.
+3. **50-Minute Lesson Plan + Exit Ticket:** Printable Vocabulary Cheat Sheet, teacher pacing guide, classroom unplugged activity, click-to-reveal predictions, interactive Gap calculator, and print view.
+4. **4th-Grade Quiz & Missions:** 6 multiple-choice questions (testing P, I, Gap math, friction, and windup) and 3 simulator missions.
 
 ## Bench Wiring
 
